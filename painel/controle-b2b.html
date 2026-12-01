@@ -142,9 +142,19 @@
   td.money .rest{display:block;font-size:11px;color:var(--warn)}
   td.money .pago{display:block;font-size:11.5px;font-weight:500;color:var(--ink-3);white-space:normal}
   td.emp{min-width:210px}
-  td.acol{white-space:nowrap;text-align:right} td.acol .clip{margin-top:6px}
-  .wa{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#25D366;color:#fff;text-decoration:none}
-  .wa:hover{background:#1DA851}
+  td.acol{white-space:nowrap}
+  /* Contato: botões redondos discretos (WhatsApp verde claro, e-mail cinza) e o nome embaixo. */
+  .ctt{display:inline-flex;gap:6px;align-items:center}
+  .wa{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;border:1px solid #CDEBD7;background:#EEF8F1;color:#1A8F47;text-decoration:none;padding:0;cursor:pointer;font:inherit;transition:background .12s,color .12s,border-color .12s}
+  .wa:hover{background:#25D366;border-color:#25D366;color:#fff}
+  .wa.mail{border-color:var(--line-2);background:var(--sunk);color:var(--ink-2)}
+  .wa.mail:hover{background:var(--ink-2);border-color:var(--ink-2);color:#fff}
+  .wa-nome{display:block;font-size:11px;color:var(--ink-3);margin-top:4px;line-height:1.2;white-space:nowrap}
+  /* Pastinha de documentos: botão de ícone ao lado de Editar. */
+  button.clip{border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);border-radius:7px;height:28px;padding:0 8px;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+  button.clip svg{width:14px;height:14px}
+  button.clip:hover{border-color:var(--brand);color:var(--brand)}
+  button.clip .ck{color:#1A8F47;font-weight:700}
   .anx{display:flex;flex-direction:column;gap:8px}
   .anx-slot{display:grid;grid-template-columns:110px 1fr auto;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px}
   .anx-slot b{font-weight:600} .anx-slot .nome{color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -152,11 +162,10 @@
   .anx-slot label.up{cursor:pointer;color:var(--brand);font-weight:600;font-size:12.5px} .anx-slot input[type=file]{display:none}
   .anx-passos{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center}
   .anx-dica{margin:0;font-size:12px}
-  a.pick.lnk{text-decoration:none;display:inline-flex;align-items:center;justify-content:center} a.pick.lnk[aria-disabled]{opacity:.45;pointer-events:none}
-  button.clip{border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);border-radius:14px;height:28px;padding:0 8px;font:inherit;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:3px}
-  button.clip:hover{border-color:var(--brand);color:var(--brand)} button.clip.ok{border-color:#25D366;color:#1A8F47}
-  .ctt{display:inline-flex;gap:5px} button.wa{border:0;padding:0;cursor:pointer;font:inherit} .wa.mail{background:#5B6B7A} .wa.mail:hover{background:#44515D}
-  .wa-nome{display:block;font-size:11px;color:var(--ink-3);margin-top:3px;line-height:1.2;white-space:nowrap}
+  a.lnk{text-decoration:none;display:inline-flex;align-items:center;justify-content:flex-start;gap:8px;color:var(--ink)} a.lnk[aria-disabled]{opacity:.45;pointer-events:none}
+  a.lnk .wa-ico{display:inline-flex;color:#1A8F47} a.lnk:hover{border-color:#25D366} a.lnk,a.lnk:visited,a.lnk:focus,a.lnk:hover{color:var(--ink)}
+  .anx-passos .note{color:#1A8F47;font-weight:600;font-size:12px}
+  .anx-slot{background:var(--surface)} .anx-slot b{font-size:12.5px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em;font-size:11px}
   tbody tr:hover td{background:#FBF9F4}
   tfoot td{font-weight:700;background:var(--sunk);border-bottom:0}
   .lojas{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
@@ -427,9 +436,9 @@
     <div class="who" id="anxWho"></div>
     <div class="anx" id="anxSlots"></div>
     <div class="anx-passos">
-      <a class="pick lnk" id="anxEnv1" target="_blank" rel="noopener">1. Enviar consumo para validação</a>
+      <a class="neutro lnk" id="anxEnv1" target="_blank" rel="noopener"><span class="wa-ico"></span>1. Enviar consumo para validação</a>
       <span class="note" id="anxSt1"></span>
-      <a class="pick lnk" id="anxEnv2" target="_blank" rel="noopener">2. Enviar nota fiscal e boleto</a>
+      <a class="neutro lnk" id="anxEnv2" target="_blank" rel="noopener"><span class="wa-ico"></span>2. Enviar nota fiscal e boleto</a>
       <span class="note" id="anxSt2"></span>
     </div>
     <p class="note anx-dica" id="anxDica"></p>
@@ -877,7 +886,7 @@
     const rest = s === 'parcial' ? `<span class="rest">falta ${money(saldo(l))}</span>` : '';
     const acts = state.canWrite ? `<div class="acts">
         ${s === 'permuta' ? '' : (l.dataPagamento ? `<button class="limpar" data-act="pay" data-id="${esc(l.id)}">Ver baixa</button>` : `<button class="pick sm" data-act="pay" data-id="${esc(l.id)}">Dar baixa</button>`)}
-        <button class="limpar" data-act="edit" data-id="${esc(l.id)}">Editar</button></div>` : '';
+        <button class="limpar" data-act="edit" data-id="${esc(l.id)}">Editar</button>${clipBtn(l)}</div>` : (l.anexos ? `<div class="acts">${clipBtn(l)}</div>` : '');
     return `<tr>
       <td class="emp"><div class="co">${esc(l.empresa)}${tag}</div>${l.cnpj ? `<div class="meta">${esc(l.cnpj)}</div>` : ''}</td>
       <td><span class="lojatxt">${esc(l.loja || '')}</span></td>
@@ -888,7 +897,7 @@
       <td class="r money">${l.dataPagamento ? money(recebido(l)) + `<span class="pago">em ${fmtDate(l.dataPagamento)}</span>` + rest : '<span class="note">—</span>'}${l.obsPagamento ? `<span class="pago">${esc(l.obsPagamento)}</span>` : ''}</td>
       <td><span class="pill ${S.cls}">${S.label}</span></td>
       <td>${((w, em, n) => (w || em.length) ? `<span class="ctt">${w ? `<a class="wa" href="${esc(waLink(w))}" target="_blank" rel="noopener" title="WhatsApp ${esc(w)}" aria-label="Abrir WhatsApp de ${esc(l.empresa)}">${WA_ICON}</a>` : ''}${em.length ? `<button type="button" class="wa mail" data-copiar="${esc(em.join(', '))}" title="Copiar e-mails:\n${esc(em.join('\n'))}" aria-label="Copiar e-mails de ${esc(l.empresa)}">${MAIL_ICON}</button>` : ''}</span>${n ? `<span class="wa-nome">${esc(n)}</span>` : ''}` : '<span class="note">—</span>')(whatsDe(l), listaEmails(emailsDe(l)), contatoNomeDe(l))}</td>
-      <td class="acol">${acts}${clipBtn(l)}</td></tr>`;
+      <td class="acol">${acts}</td></tr>`;
   }
 
   // ---------- acompanhamento diário ----------
@@ -1973,18 +1982,19 @@
   // O lançamento guarda só o resumo em "anexos": {consumo|nf|boleto: {nome, tipo, tam, partes}}.
   const ANX = [['consumo', 'Consumo'], ['nf', 'Nota fiscal'], ['boleto', 'Boleto']];
   const ANX_MAX = 4 * 1024 * 1024, ANX_PARTE = 180000;
+  const FOLDER_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
   function clipBtn(l) {
     if (!state.canWrite && !l.anexos) return '';
     const n = ANX.filter(([k]) => l.anexos?.[k]).length;
-    const ok = l.envioNF ? ' ok' : '';
     const t = l.envioNF ? `NF e boleto enviados em ${fmtDate(l.envioNF.slice(0, 10))}` : l.envioConsumo ? `Consumo enviado em ${fmtDate(l.envioConsumo.slice(0, 10))}` : 'Documentos: consumo, nota e boleto · envio pelo WhatsApp';
-    return `<button type="button" class="clip${ok}" data-anx="${esc(l.id)}" title="${esc(t)}" aria-label="Documentos de ${esc(l.empresa)}">📁 ${n}/3${l.envioNF ? ' ✓✓' : l.envioConsumo ? ' ✓' : ''}</button>`;
+    return `<button type="button" class="clip" data-anx="${esc(l.id)}" title="${esc(t)}" aria-label="Documentos de ${esc(l.empresa)}">${FOLDER_ICON}<span>${n}/3</span>${l.envioNF ? '<span class="ck">✓✓</span>' : l.envioConsumo ? '<span class="ck">✓</span>' : ''}</button>`;
   }
   let anxId = null;
   const anxLanc = () => state.lancs.get(anxId);
   function openAnx(id) { anxId = id; $('#anxErr').textContent = ''; renderAnx(); $('#dlgAnx').showModal(); }
   function renderAnx() {
     const l = anxLanc(); if (!l) return;
+    document.querySelectorAll('#dlgAnx .wa-ico').forEach(e => { e.innerHTML = WA_ICON; });
     const w = whatsDe(l);
     $('#anxWho').textContent = `${l.empresa} · ${monthName(l.mes)} · ${money(l.valor)}${w ? ' · WhatsApp ' + w : ' · sem WhatsApp cadastrado'}`;
     const ro = state.canWrite ? '' : ' disabled';
@@ -1994,8 +2004,8 @@
         <span class="acoes">${a ? `<button type="button" class="limpar" data-anx-ver="${k}">baixar</button>${state.canWrite ? `<button type="button" class="limpar perigo" data-anx-del="${k}">remover</button>` : ''}` : ''}
         ${state.canWrite ? `<label class="up">${a ? 'trocar' : 'anexar'}<input type="file" data-anx-up="${k}" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.xls,.csv"${ro}></label>` : ''}</span></div>`;
     }).join('');
-    $('#anxSt1').textContent = l.envioConsumo ? `enviado em ${fmtDate(l.envioConsumo.slice(0, 10))}` : '';
-    $('#anxSt2').textContent = l.envioNF ? `enviado em ${fmtDate(l.envioNF.slice(0, 10))}` : '';
+    $('#anxSt1').textContent = l.envioConsumo ? `✓ enviado em ${fmtDate(l.envioConsumo.slice(0, 10))}` : '';
+    $('#anxSt2').textContent = l.envioNF ? `✓ enviado em ${fmtDate(l.envioNF.slice(0, 10))}` : '';
     // Links de verdade (como o primeiro teste): o claude.ai abre esses links numa aba nova, fora do painel.
     [[1, '#anxEnv1'], [2, '#anxEnv2']].forEach(([n, sel]) => { const a = $(sel); if (w) { a.href = waLink(w, textoEnvio(l, n)); a.removeAttribute('aria-disabled'); } else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); } });
     $('#anxDica').textContent = !w ? 'Cadastre o WhatsApp da empresa em Editar para poder enviar.' : 'O envio abre a conversa no WhatsApp com o texto pronto. Anexe os documentos direto na conversa.';
