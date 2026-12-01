@@ -658,7 +658,11 @@
   const emailsDe = l => (c => c ? c.emails || '' : '')(contatoDe(l));
   const listaEmails = t => String(t || '').split(/[\s,;]+/).map(x => x.trim()).filter(x => /@/.test(x));
   const MAIL_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1 2.4V17h16V7.4l-8 5.3-8-5.3zM5.5 7l6.5 4.3L18.5 7h-13z"/></svg>';
-  const waLink = n => { let d = String(n || '').replace(/\D/g, ''); if (!d) return ''; if (d.length <= 11) d = '55' + d; return 'https://wa.me/' + d; };
+  // O painel roda numa moldura protegida do claude.ai: links para o site do WhatsApp (wa.me / api.whatsapp.com) são bloqueados
+  // pelo navegador. Por isso o botão abre o aplicativo do WhatsApp (whatsapp://), no computador ou no celular.
+  const waNum = n => { let d = String(n || '').replace(/\D/g, ''); if (d && d.length <= 11) d = '55' + d; return d; };
+  const waLink = (n, texto) => { const d = waNum(n); return d ? `whatsapp://send?phone=${d}${texto ? '&text=' + encodeURIComponent(texto) : ''}` : ''; };
+  const abrirWhats = (n, texto) => { const a = document.createElement('a'); a.href = waLink(n, texto); a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); };
   const WA_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.6.3-.2.2-.8.8-.8 2s.8 2.3.9 2.5c.1.2 1.6 2.5 4 3.5 1.5.6 2.1.7 2.8.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.5-.3z"/></svg>';
   // Filtro numérico: "> 1000", "<=500", "1000-3000" ou parte do valor ("3.755").
   function numMatch(n, q) {
@@ -879,7 +883,7 @@
     return `<tr>
       <td class="emp"><div class="co">${esc(l.empresa)}${tag}</div>${l.cnpj ? `<div class="meta">${esc(l.cnpj)}</div>` : ''}</td>
       <td><span class="lojatxt">${esc(l.loja || '')}</span></td>
-      <td>${((w, em, n) => (w || em.length) ? `<span class="ctt">${w ? `<a class="wa" href="${esc(waLink(w))}" target="_blank" rel="noopener" title="WhatsApp ${esc(w)}" aria-label="Abrir WhatsApp de ${esc(l.empresa)}">${WA_ICON}</a>` : ''}${em.length ? `<button type="button" class="wa mail" data-copiar="${esc(em.join(', '))}" title="Copiar e-mails:\n${esc(em.join('\n'))}" aria-label="Copiar e-mails de ${esc(l.empresa)}">${MAIL_ICON}</button>` : ''}</span>${n ? `<span class="wa-nome">${esc(n)}</span>` : ''}` : '<span class="note">—</span>')(whatsDe(l), listaEmails(emailsDe(l)), contatoNomeDe(l))}</td>
+      <td>${((w, em, n) => (w || em.length) ? `<span class="ctt">${w ? `<a class="wa" href="${esc(waLink(w))}" rel="noopener" title="WhatsApp ${esc(w)} · abre o aplicativo do WhatsApp" aria-label="Abrir WhatsApp de ${esc(l.empresa)}">${WA_ICON}</a>` : ''}${em.length ? `<button type="button" class="wa mail" data-copiar="${esc(em.join(', '))}" title="Copiar e-mails:\n${esc(em.join('\n'))}" aria-label="Copiar e-mails de ${esc(l.empresa)}">${MAIL_ICON}</button>` : ''}</span>${n ? `<span class="wa-nome">${esc(n)}</span>` : ''}` : '<span class="note">—</span>')(whatsDe(l), listaEmails(emailsDe(l)), contatoNomeDe(l))}</td>
       <td class="r money">${money(l.valor)}${ehBoleto(l) && Number(l.valor) > 0 ? (t => `<span class="enc">${t.base}</span>${t.e.dias > 0 && (!l.dataPagamento || s === 'parcial') ? `<span class="enc atraso">hoje ${money(t.e.total)} · ${t.e.dias}d</span>` : ''}`)(encTexto(l.valor, l.previsao, l.dataPagamento && s !== 'parcial' ? l.dataPagamento : isoToday())) : ''}</td>
       <td>${esc(l.forma || '')}</td>
       <td class="when">${when}</td>
@@ -1995,7 +1999,7 @@
     $('#anxSt1').textContent = l.envioConsumo ? `enviado em ${fmtDate(l.envioConsumo.slice(0, 10))}` : '';
     $('#anxSt2').textContent = l.envioNF ? `enviado em ${fmtDate(l.envioNF.slice(0, 10))}` : '';
     $('#anxEnv1').disabled = $('#anxEnv2').disabled = !w;
-    $('#anxDica').textContent = !w ? 'Cadastre o WhatsApp da empresa em Editar para poder enviar.' : 'O envio abre a conversa da empresa no WhatsApp com o texto pronto. Anexe os documentos direto na conversa.';
+    $('#anxDica').textContent = !w ? 'Cadastre o WhatsApp da empresa em Editar para poder enviar.' : 'O envio abre a conversa no aplicativo do WhatsApp com o texto pronto (e copia o texto). Anexe os documentos direto na conversa.';
   }
   const b64 = buf => { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   async function anxUpload(tipo, f) {
@@ -2047,8 +2051,8 @@
     const w = whatsDe(l); if (!w) return;
     const texto = textoEnvio(l, passo);
     try { await navigator.clipboard.writeText(texto); } catch {}
-    window.open(waLink(w) + '?text=' + encodeURIComponent(texto), '_blank', 'noopener');
-    $('#anxErr').textContent = '';
+    abrirWhats(w, texto);
+    $('#anxErr').textContent = 'Abrindo o WhatsApp com o texto pronto. O texto também foi copiado: se a conversa abrir vazia, é só colar (Ctrl+V).';
     if (state.canWrite) { try { await state.db.doc('lancamentos/' + l.id).update({ [passo === 1 ? 'envioConsumo' : 'envioNF']: new Date().toISOString() }); } catch {} }
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-anx]'); if (b) openAnx(b.dataset.anx); });
