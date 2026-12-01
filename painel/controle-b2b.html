@@ -38,14 +38,14 @@
   .marcas{display:flex;gap:20px;align-items:center;flex-wrap:wrap;padding-bottom:3px}
   .marca{height:26px;width:auto;display:block}
 
-  .wrap{max-width:1680px;margin:0 auto;padding-inline:16px;padding-block:26px 64px}
+  .wrap{max-width:1880px;margin:0 auto;padding-inline:16px;padding-block:26px 64px}
   h2{font-weight:700;font-size:17px;letter-spacing:-.02em;margin:0}
   section{margin-bottom:26px}
   /* Cards do topo mantêm a largura de antes; só as tabelas usam a tela toda. */
   .barra,.totais,.info,#status,#resumo{max-width:1088px;margin-inline:auto}
 
   /* Coluna dos meses (mesmo modelo do "Período do repasse"): um cartão por mês de recebimento. */
-  .layout{display:grid;grid-template-columns:232px minmax(0,1fr);gap:24px;align-items:start}
+  .layout{display:grid;grid-template-columns:232px minmax(0,1fr);gap:20px;align-items:start}
   .lado{position:sticky;top:calc(16px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:10px}
   .lado-k{font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);padding-left:2px}
   .meses{display:flex;flex-direction:column;gap:8px}
@@ -89,7 +89,7 @@
 
   .pick{font:inherit;font-size:12.5px;font-weight:600;background:var(--brand);color:#fff;border:0;border-radius:7px;padding:7px 13px;cursor:pointer;white-space:nowrap}
   .pick:hover{background:var(--brand-dark)}
-  .pick.sm{font-size:12px;padding:5px 11px}
+  .pick.sm{font-size:12px;padding:5px 9px}
   .limpar{font:inherit;font-size:12.5px;font-weight:600;color:var(--ink-2);background:none;border:0;padding:4px 2px;cursor:pointer;
     text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
   .limpar:hover{color:var(--brand)}
@@ -120,7 +120,7 @@
   .tbox{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
   .tablewrap{overflow-x:auto}
   table{border-collapse:collapse;width:100%;min-width:940px}
-  th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
   th{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3);font-weight:600;background:var(--sunk);white-space:nowrap}
   .ordena{font:inherit;font-size:inherit;letter-spacing:inherit;text-transform:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
   .ordena span{font-size:9px;color:var(--line-2)}
@@ -130,7 +130,7 @@
   tr.frow th{padding-top:0;padding-bottom:9px}
   .cf{font:inherit;font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--ink);background:var(--surface);border:1px solid var(--line-2);border-radius:6px;padding:4px 7px;width:100%;min-width:70px}
   .cf.r{text-align:right}
-  select.cf{min-width:104px}
+  select.cf{min-width:74px}
   .cf.on{border-color:var(--brand);background:var(--brand-soft)}
   .cf::placeholder{color:var(--ink-3);font-weight:400}
   th .limpar{font-size:11.5px;text-transform:none;letter-spacing:0}
@@ -141,7 +141,7 @@
   td.money{font-weight:500;white-space:nowrap;font-size:14px}
   td.money .rest{display:block;font-size:11px;color:var(--warn)}
   td.money .pago{display:block;font-size:11.5px;font-weight:500;color:var(--ink-3);white-space:normal}
-  td.emp{min-width:210px}
+  td.emp{min-width:150px}
   td.acol{white-space:nowrap}
   /* Contato: botões redondos discretos (WhatsApp verde claro, e-mail cinza) e o nome embaixo. */
   .ctt{display:inline-flex;gap:6px;align-items:center}
@@ -174,8 +174,8 @@
   .lojatxt{white-space:nowrap;font-size:11px;font-weight:700;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em}
   .tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3);
     background:var(--surface);border:1px solid var(--line-2);border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:1px;white-space:nowrap}
-  td.money .enc{display:block;font-size:10.5px;font-weight:500;color:var(--ink-3);white-space:nowrap}
-  td.money .enc.atraso{color:var(--brand);font-weight:600}
+  td.money .enc{display:block;font-size:10.5px;font-weight:500;color:var(--ink-3);white-space:normal;max-width:130px;margin-left:auto;line-height:1.3}
+  td.money .enc.atraso{color:var(--brand);font-weight:600;white-space:nowrap}
   .enc-box{font-size:12px;color:var(--ink-2);margin-top:2px;min-height:1em}
   #payEnc{background:var(--warn-soft);border-radius:8px;padding:8px 10px}
   #payEnc:empty{display:none}
@@ -191,7 +191,7 @@
   .st-permuta{background:var(--swap-soft);color:var(--swap)}
   .when{white-space:nowrap}
   .when .late{color:var(--brand);font-size:11.5px;font-weight:600;display:block}
-  .acts{display:flex;gap:10px;justify-content:flex-end;align-items:center}
+  .acts{display:flex;gap:7px;justify-content:flex-end;align-items:center}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .empty{padding:28px 16px;text-align:center;color:var(--ink-3)}
   .banner{background:var(--surface);border:1.5px dashed var(--line-2);border-radius:12px;padding:22px;color:var(--ink-2);text-align:center;margin-bottom:26px}
