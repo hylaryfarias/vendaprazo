@@ -145,6 +145,7 @@
   td.acol{white-space:nowrap}
   a.wa{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#25D366;color:#fff;text-decoration:none}
   a.wa:hover{background:#1DA851}
+  .ctt{display:inline-flex;gap:5px} a.wa.mail{background:#5B6B7A} a.wa.mail:hover{background:#44515D}
   .wa-nome{display:block;font-size:11px;color:var(--ink-3);margin-top:3px;line-height:1.2;white-space:nowrap}
   tbody tr:hover td{background:#FBF9F4}
   tfoot td{font-weight:700;background:var(--sunk);border-bottom:0}
@@ -421,6 +422,7 @@
       <div class="fld full"><label for="fEmpresa">Empresa</label><input id="fEmpresa" type="text" required></div>
       <div class="fld"><label for="fCnpj">CNPJ / CPF</label><input id="fCnpj" type="text"></div>
       <div class="fld"><label for="fWhats">WhatsApp de contato</label><input id="fWhats" type="tel" placeholder="(43) 99999-9999"></div>
+      <div class="fld full"><label for="fEmails">E-mails de contato</label><input id="fEmails" type="text" placeholder="separe por vírgula"></div>
       <div class="fld"><label for="fContato">Nome do contato</label><input id="fContato" type="text" placeholder="Quem atende no WhatsApp"></div>
       <div class="fld"><label for="fLoja">Loja de consumo</label><input id="fLoja" type="text" placeholder="BG 01, IS 01, TODAS…"></div>
       <div class="fld"><label for="fValor">Valor (R$)</label><input id="fValor" type="text" inputmode="decimal" required><span class="enc-box" id="fEnc"></span></div>
@@ -609,7 +611,7 @@
   const COLS = [
     { k: 'empresa', t: 'Empresa', kind: 'text', sort: l => String(l.empresa || ''), txt: l => `${l.empresa} ${l.cnpj} ${l.tag}` },
     { k: 'loja', t: 'Loja', kind: 'list', sort: l => String(l.loja || ''), val: l => l.loja || '—' },
-    { k: 'contato', t: 'Contato', kind: 'text', sort: l => whatsDe(l), txt: l => whatsDe(l) },
+    { k: 'contato', t: 'Contato', kind: 'text', sort: l => whatsDe(l) || emailsDe(l), txt: l => `${whatsDe(l)} ${emailsDe(l)} ${contatoNomeDe(l)}` },
     { k: 'valor', t: 'Valor', kind: 'num', r: true, sort: l => Number(l.valor) || 0 },
     { k: 'forma', t: 'Forma', kind: 'list', sort: l => String(l.forma || ''), val: l => l.forma || '—' },
     { k: 'previsao', t: 'Previsão', kind: 'list', sort: l => l.previsao || ('~' + (l.previsaoNota || '')), val: l => l.previsao ? fmtDate(l.previsao) : (l.previsaoNota || '—') },
@@ -619,13 +621,16 @@
   ];
   // WhatsApp da empresa: vale o número salvo no lançamento; se não tiver, usa o de outro mês da mesma empresa.
   const contatoDe = l => {
-    if (l.whats) return l;
+    if (l.whats || l.emails) return l;
     // Mesma empresa = mesmo nome (o CNPJ não serve: há empresas diferentes com o mesmo CNPJ).
     const e = String(l.empresa || '').trim().toUpperCase();
-    return [...state.lancs.values()].filter(x => x.whats && String(x.empresa || '').trim().toUpperCase() === e).sort((a, b) => String(b.mes).localeCompare(String(a.mes)))[0] || null;
+    return [...state.lancs.values()].filter(x => (x.whats || x.emails) && String(x.empresa || '').trim().toUpperCase() === e).sort((a, b) => String(b.mes).localeCompare(String(a.mes)))[0] || null;
   };
   const contatoNomeDe = l => (c => c ? c.contatoNome || '' : '')(contatoDe(l));
-  const whatsDe = l => (c => c ? c.whats : '')(contatoDe(l));
+  const whatsDe = l => (c => c ? c.whats || '' : '')(contatoDe(l));
+  const emailsDe = l => (c => c ? c.emails || '' : '')(contatoDe(l));
+  const listaEmails = t => String(t || '').split(/[\s,;]+/).map(x => x.trim()).filter(x => /@/.test(x));
+  const MAIL_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1 2.4V17h16V7.4l-8 5.3-8-5.3zM5.5 7l6.5 4.3L18.5 7h-13z"/></svg>';
   const waLink = n => { let d = String(n || '').replace(/\D/g, ''); if (!d) return ''; if (d.length <= 11) d = '55' + d; return 'https://wa.me/' + d; };
   const WA_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.6.3-.2.2-.8.8-.8 2s.8 2.3.9 2.5c.1.2 1.6 2.5 4 3.5 1.5.6 2.1.7 2.8.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.5-.3z"/></svg>';
   // Filtro numérico: "> 1000", "<=500", "1000-3000" ou parte do valor ("3.755").
@@ -846,7 +851,7 @@
     return `<tr>
       <td class="emp"><div class="co">${esc(l.empresa)}${tag}</div>${l.cnpj ? `<div class="meta">${esc(l.cnpj)}</div>` : ''}</td>
       <td><span class="lojatxt">${esc(l.loja || '')}</span></td>
-      <td>${(w => w ? `<a class="wa" href="${esc(waLink(w))}" target="_blank" rel="noopener" title="WhatsApp ${esc(w)}" aria-label="Abrir WhatsApp de ${esc(l.empresa)}">${WA_ICON}</a>${(n => n ? `<span class="wa-nome">${esc(n)}</span>` : '')(contatoNomeDe(l))}` : '<span class="note">—</span>')(whatsDe(l))}</td>
+      <td>${((w, em, n) => (w || em.length) ? `<span class="ctt">${w ? `<a class="wa" href="${esc(waLink(w))}" target="_blank" rel="noopener" title="WhatsApp ${esc(w)}" aria-label="Abrir WhatsApp de ${esc(l.empresa)}">${WA_ICON}</a>` : ''}${em.length ? `<a class="wa mail" href="mailto:${esc(em.join(','))}" title="${esc(em.join('\n'))}" aria-label="Mandar e-mail para ${esc(l.empresa)}">${MAIL_ICON}</a>` : ''}</span>${n ? `<span class="wa-nome">${esc(n)}</span>` : ''}` : '<span class="note">—</span>')(whatsDe(l), listaEmails(emailsDe(l)), contatoNomeDe(l))}</td>
       <td class="r money">${money(l.valor)}${ehBoleto(l) && Number(l.valor) > 0 ? (t => `<span class="enc">${t.base}</span>${t.e.dias > 0 && (!l.dataPagamento || s === 'parcial') ? `<span class="enc atraso">hoje ${money(t.e.total)} · ${t.e.dias}d</span>` : ''}`)(encTexto(l.valor, l.previsao, l.dataPagamento && s !== 'parcial' ? l.dataPagamento : isoToday())) : ''}</td>
       <td>${esc(l.forma || '')}</td>
       <td class="when">${when}</td>
@@ -1833,6 +1838,7 @@
     $('#fCnpj').value = l?.cnpj || '';
     $('#fWhats').value = l ? whatsDe(l) : '';
     $('#fContato').value = l ? contatoNomeDe(l) : '';
+    $('#fEmails').value = l ? emailsDe(l) : '';
     $('#fLoja').value = l?.loja || '';
     $('#fValor').value = l ? moneyInput(l.valor) : '';
     setTimeout(atualizaEncForm, 0);
@@ -1854,7 +1860,7 @@
     if (!(valor >= 0)) { $('#editErr').textContent = 'Valor inválido. Use o formato 1.234,56.'; return; }
     const body = {
       bloco: $('#fBloco').value, tag: $('#fTag').value, grupo: $('#fGrupo').value.trim().toUpperCase(), secao: $('#fSecao').value, empresa: $('#fEmpresa').value.trim().toUpperCase(),
-      cnpj: $('#fCnpj').value.trim(), whats: $('#fWhats').value.trim(), contatoNome: $('#fContato').value.trim(), loja: $('#fLoja').value.trim().toUpperCase(), valor,
+      cnpj: $('#fCnpj').value.trim(), whats: $('#fWhats').value.trim(), contatoNome: $('#fContato').value.trim(), emails: listaEmails($('#fEmails').value).join(', '), loja: $('#fLoja').value.trim().toUpperCase(), valor,
       forma: $('#fForma').value, previsao: $('#fPrev').value, previsaoNota: $('#fPrevNota').value.trim(),
       obs: $('#fObs').value.trim(), atualizadoEm: new Date().toISOString(),
     };
@@ -1962,7 +1968,7 @@
           let prev = '';
           if (l.previsao) prev = isPermuta(l) ? '' : (l.forma === 'BOLETO' && prevPadrao ? prevPadrao : addMonths(l.previsao.slice(0, 7), 1) + l.previsao.slice(7));
           await state.db.collection('lancamentos').doc().set({
-            mes: c, bloco: 'mensal', ordem: l.ordem ?? 0, empresa: l.empresa, cnpj: l.cnpj || '', whats: l.whats || '', contatoNome: l.contatoNome || '', loja: l.loja || '', tag: l.tag || '', grupo: l.grupo || '', secao: l.secao || '',
+            mes: c, bloco: 'mensal', ordem: l.ordem ?? 0, empresa: l.empresa, cnpj: l.cnpj || '', whats: l.whats || '', contatoNome: l.contatoNome || '', emails: l.emails || '', loja: l.loja || '', tag: l.tag || '', grupo: l.grupo || '', secao: l.secao || '',
             forma: l.forma || '', valor: 0, previsao: prev, previsaoNota: l.previsaoNota || '', obs: '',
             dataPagamento: '', valorRecebido: null, obsPagamento: '', atualizadoEm: new Date().toISOString(),
           });
