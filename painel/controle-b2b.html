@@ -159,6 +159,7 @@
   .anx-slot{display:grid;grid-template-columns:110px 1fr auto;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px}
   .anx-slot b{font-weight:600} .anx-slot .nome{color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .anx-slot .acoes{display:flex;gap:6px;align-items:center}
+  .anx-slot.solta{border-color:var(--brand);border-style:dashed;background:var(--brand-soft)}
   .anx-slot label.up{cursor:pointer;color:var(--brand);font-weight:600;font-size:12.5px} .anx-slot input[type=file]{display:none}
   .anx-passos{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center}
   .anx-dica{margin:0;font-size:12px}
@@ -2000,7 +2001,7 @@
     const ro = state.canWrite ? '' : ' disabled';
     $('#anxSlots').innerHTML = ANX.map(([k, t]) => {
       const a = l.anexos?.[k];
-      return `<div class="anx-slot"><b>${t}</b><span class="nome">${a ? esc(a.nome) + ` <span class="note">${Math.max(1, Math.round(a.tam / 1024))} KB</span>` : '<span class="note">nenhum arquivo</span>'}</span>
+      return `<div class="anx-slot" data-anx-drop="${k}"${state.canWrite ? ` title="Arraste o arquivo aqui"` : ''}><b>${t}</b><span class="nome">${a ? esc(a.nome) + ` <span class="note">${Math.max(1, Math.round(a.tam / 1024))} KB</span>` : `<span class="note">${state.canWrite ? 'arraste o arquivo aqui ou' : 'nenhum arquivo'}</span>`}</span>
         <span class="acoes">${a ? `<button type="button" class="limpar" data-anx-ver="${k}">baixar</button>${state.canWrite ? `<button type="button" class="limpar perigo" data-anx-del="${k}">remover</button>` : ''}` : ''}
         ${state.canWrite ? `<label class="up">${a ? 'trocar' : 'anexar'}<input type="file" data-anx-up="${k}" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.xls,.csv"${ro}></label>` : ''}</span></div>`;
     }).join('');
@@ -2060,6 +2061,20 @@
     try { await state.db.doc('lancamentos/' + l.id).update({ [passo === 1 ? 'envioConsumo' : 'envioNF']: new Date().toISOString() }); } catch {}
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-anx]'); if (b) openAnx(b.dataset.anx); });
+  // Arrastar e soltar: cada espaço (Consumo, Nota fiscal, Boleto) aceita o arquivo solto em cima dele.
+  ['dragenter', 'dragover'].forEach(ev => $('#dlgAnx').addEventListener(ev, e => {
+    if (!state.canWrite) return;
+    const z = e.target.closest('[data-anx-drop]'); if (!z) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+    document.querySelectorAll('#dlgAnx .solta').forEach(x => x !== z && x.classList.remove('solta')); z.classList.add('solta');
+  }));
+  $('#dlgAnx').addEventListener('dragleave', e => { const z = e.target.closest('[data-anx-drop]'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('solta'); });
+  $('#dlgAnx').addEventListener('drop', e => {
+    const z = e.target.closest('[data-anx-drop]'); e.preventDefault();
+    document.querySelectorAll('#dlgAnx .solta').forEach(x => x.classList.remove('solta'));
+    if (!z || !state.canWrite) return;
+    const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) anxUpload(z.dataset.anxDrop, f);
+  });
   $('#dlgAnx').addEventListener('change', e => { const i = e.target.closest('[data-anx-up]'); if (i && i.files[0]) { anxUpload(i.dataset.anxUp, i.files[0]); i.value = ''; } });
   $('#dlgAnx').addEventListener('click', async e => {
     const v = e.target.closest('[data-anx-ver]'); if (v) { try { const f = await anxArquivo(anxLanc(), v.dataset.anxVer); if (f) await anxBaixar(f); } catch { $('#anxErr').textContent = 'Não foi possível abrir o arquivo.'; } return; }
