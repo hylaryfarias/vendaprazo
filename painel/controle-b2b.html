@@ -142,9 +142,9 @@
   td.money .rest{display:block;font-size:11px;color:var(--warn)}
   td.money .pago{display:block;font-size:11.5px;font-weight:500;color:var(--ink-3);white-space:normal}
   td.emp{min-width:210px}
-  td.acol{white-space:nowrap}
-  a.wa{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#25D366;color:#fff;text-decoration:none}
-  a.wa:hover{background:#1DA851}
+  td.acol{white-space:nowrap;text-align:right} td.acol .clip{margin-top:6px}
+  .wa{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#25D366;color:#fff;text-decoration:none}
+  .wa:hover{background:#1DA851}
   .anx{display:flex;flex-direction:column;gap:8px}
   .anx-slot{display:grid;grid-template-columns:110px 1fr auto;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px}
   .anx-slot b{font-weight:600} .anx-slot .nome{color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -154,7 +154,7 @@
   .anx-dica{margin:0;font-size:12px}
   button.clip{border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);border-radius:14px;height:28px;padding:0 8px;font:inherit;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:3px}
   button.clip:hover{border-color:var(--brand);color:var(--brand)} button.clip.ok{border-color:#25D366;color:#1A8F47}
-  .ctt{display:inline-flex;gap:5px} button.wa{border:0;padding:0;cursor:pointer;font:inherit} a.wa.mail{background:#5B6B7A} a.wa.mail:hover{background:#44515D}
+  .ctt{display:inline-flex;gap:5px} button.wa{border:0;padding:0;cursor:pointer;font:inherit} .wa.mail{background:#5B6B7A} .wa.mail:hover{background:#44515D}
   .wa-nome{display:block;font-size:11px;color:var(--ink-3);margin-top:3px;line-height:1.2;white-space:nowrap}
   tbody tr:hover td{background:#FBF9F4}
   tfoot td{font-weight:700;background:var(--sunk);border-bottom:0}
@@ -422,7 +422,7 @@
 <!-- Anexos e envio por WhatsApp -->
 <dialog id="dlgAnx">
   <form method="dialog">
-    <h3>Anexos e envio</h3>
+    <h3>Documentos e envio</h3>
     <div class="who" id="anxWho"></div>
     <div class="anx" id="anxSlots"></div>
     <div class="anx-passos">
@@ -879,14 +879,14 @@
     return `<tr>
       <td class="emp"><div class="co">${esc(l.empresa)}${tag}</div>${l.cnpj ? `<div class="meta">${esc(l.cnpj)}</div>` : ''}</td>
       <td><span class="lojatxt">${esc(l.loja || '')}</span></td>
-      <td>${clipBtn(l)}${((w, em, n) => (w || em.length) ? `<span class="ctt">${w ? `<a class="wa" href="${esc(waLink(w))}" target="_blank" rel="noopener" title="WhatsApp ${esc(w)}" aria-label="Abrir WhatsApp de ${esc(l.empresa)}">${WA_ICON}</a>` : ''}${em.length ? `<button type="button" class="wa mail" data-copiar="${esc(em.join(', '))}" title="Copiar e-mails:\n${esc(em.join('\n'))}" aria-label="Copiar e-mails de ${esc(l.empresa)}">${MAIL_ICON}</button>` : ''}</span>${n ? `<span class="wa-nome">${esc(n)}</span>` : ''}` : '<span class="note">—</span>')(whatsDe(l), listaEmails(emailsDe(l)), contatoNomeDe(l))}</td>
+      <td>${((w, em, n) => (w || em.length) ? `<span class="ctt">${w ? `<a class="wa" href="${esc(waLink(w))}" target="_blank" rel="noopener" title="WhatsApp ${esc(w)}" aria-label="Abrir WhatsApp de ${esc(l.empresa)}">${WA_ICON}</a>` : ''}${em.length ? `<button type="button" class="wa mail" data-copiar="${esc(em.join(', '))}" title="Copiar e-mails:\n${esc(em.join('\n'))}" aria-label="Copiar e-mails de ${esc(l.empresa)}">${MAIL_ICON}</button>` : ''}</span>${n ? `<span class="wa-nome">${esc(n)}</span>` : ''}` : '<span class="note">—</span>')(whatsDe(l), listaEmails(emailsDe(l)), contatoNomeDe(l))}</td>
       <td class="r money">${money(l.valor)}${ehBoleto(l) && Number(l.valor) > 0 ? (t => `<span class="enc">${t.base}</span>${t.e.dias > 0 && (!l.dataPagamento || s === 'parcial') ? `<span class="enc atraso">hoje ${money(t.e.total)} · ${t.e.dias}d</span>` : ''}`)(encTexto(l.valor, l.previsao, l.dataPagamento && s !== 'parcial' ? l.dataPagamento : isoToday())) : ''}</td>
       <td>${esc(l.forma || '')}</td>
       <td class="when">${when}</td>
       <td><span class="note">${esc(l.obs || '')}</span></td>
       <td class="r money">${l.dataPagamento ? money(recebido(l)) + `<span class="pago">em ${fmtDate(l.dataPagamento)}</span>` + rest : '<span class="note">—</span>'}${l.obsPagamento ? `<span class="pago">${esc(l.obsPagamento)}</span>` : ''}</td>
       <td><span class="pill ${S.cls}">${S.label}</span></td>
-      <td class="acol">${acts}</td></tr>`;
+      <td class="acol">${acts}${clipBtn(l)}</td></tr>`;
   }
 
   // ---------- acompanhamento diário ----------
@@ -1975,8 +1975,8 @@
     if (!state.canWrite && !l.anexos) return '';
     const n = ANX.filter(([k]) => l.anexos?.[k]).length;
     const ok = l.envioNF ? ' ok' : '';
-    const t = l.envioNF ? `NF e boleto enviados em ${fmtDate(l.envioNF.slice(0, 10))}` : l.envioConsumo ? `Consumo enviado em ${fmtDate(l.envioConsumo.slice(0, 10))}` : 'Anexar consumo, nota e boleto e enviar pelo WhatsApp';
-    return `<button type="button" class="clip${ok}" data-anx="${esc(l.id)}" title="${esc(t)}" aria-label="Anexos de ${esc(l.empresa)}">📎 ${n}/3${l.envioNF ? ' ✓✓' : l.envioConsumo ? ' ✓' : ''}</button> `;
+    const t = l.envioNF ? `NF e boleto enviados em ${fmtDate(l.envioNF.slice(0, 10))}` : l.envioConsumo ? `Consumo enviado em ${fmtDate(l.envioConsumo.slice(0, 10))}` : 'Documentos: consumo, nota e boleto · envio pelo WhatsApp';
+    return `<button type="button" class="clip${ok}" data-anx="${esc(l.id)}" title="${esc(t)}" aria-label="Documentos de ${esc(l.empresa)}">📁 ${n}/3${l.envioNF ? ' ✓✓' : l.envioConsumo ? ' ✓' : ''}</button>`;
   }
   let anxId = null;
   const anxLanc = () => state.lancs.get(anxId);
@@ -1992,11 +1992,10 @@
         <span class="acoes">${a ? `<button type="button" class="limpar" data-anx-ver="${k}">baixar</button>${state.canWrite ? `<button type="button" class="limpar perigo" data-anx-del="${k}">remover</button>` : ''}` : ''}
         ${state.canWrite ? `<label class="up">${a ? 'trocar' : 'anexar'}<input type="file" data-anx-up="${k}" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.xls,.csv"${ro}></label>` : ''}</span></div>`;
     }).join('');
-    $('#anxSt1').textContent = l.envioConsumo ? `enviado em ${fmtDate(l.envioConsumo.slice(0, 10))}` : (l.anexos?.consumo ? '' : 'anexe o consumo');
-    $('#anxSt2').textContent = l.envioNF ? `enviado em ${fmtDate(l.envioNF.slice(0, 10))}` : (l.anexos?.nf || l.anexos?.boleto ? '' : 'anexe a nota e o boleto');
-    $('#anxEnv1').disabled = !l.anexos?.consumo || !w;
-    $('#anxEnv2').disabled = !(l.anexos?.nf || l.anexos?.boleto) || !w;
-    $('#anxDica').textContent = !w ? 'Cadastre o WhatsApp da empresa em Editar para poder enviar.' : podeCompartilharArquivos() ? 'O envio abre o compartilhar do aparelho: escolha o WhatsApp e a conversa da empresa. Texto e arquivos vão juntos.' : 'Neste computador o WhatsApp não recebe arquivos por link: o envio abre a conversa com o texto pronto e baixa os arquivos para você arrastar para a conversa.';
+    $('#anxSt1').textContent = l.envioConsumo ? `enviado em ${fmtDate(l.envioConsumo.slice(0, 10))}` : '';
+    $('#anxSt2').textContent = l.envioNF ? `enviado em ${fmtDate(l.envioNF.slice(0, 10))}` : '';
+    $('#anxEnv1').disabled = $('#anxEnv2').disabled = !w;
+    $('#anxDica').textContent = !w ? 'Cadastre o WhatsApp da empresa em Editar para poder enviar.' : 'O envio abre a conversa da empresa no WhatsApp com o texto pronto. Anexe os documentos direto na conversa.';
   }
   const b64 = buf => { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   async function anxUpload(tipo, f) {
@@ -2034,36 +2033,23 @@
     if (state.downloads) { try { await state.downloads.save({ filename: f.name, data: f }); return true; } catch (e) { if (e?.code === 'declined') return false; } }
     const u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); return true;
   }
-  const podeCompartilharArquivos = () => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] })); } catch { return false; } };
   const primeiroNome = n => String(n || '').trim().split(/\s+/)[0] || '';
   function textoEnvio(l, passo) {
     const nome = primeiroNome(contatoNomeDe(l)), oi = `Olá${nome ? ', ' + nome : ''}! Tudo bem?`;
     const mes = monthName(l.mes).toLowerCase(), loja = l.loja && l.loja !== 'TODAS' ? ` (${l.loja})` : '';
     if (passo === 1) return `${oi}\n\nSegue o relatório de consumo da *${l.empresa}*${loja} referente a *${mes}*, no total de *${money(l.valor)}*.\n\nPode conferir e nos dar o OK? Assim que validar, emitimos a nota fiscal e enviamos junto com o ${String(l.forma || 'boleto').toLowerCase()}.\n\nObrigado!`;
-    const docs = [l.anexos?.nf && 'a nota fiscal', l.anexos?.boleto && 'o boleto'].filter(Boolean).join(' e ');
-    return `${oi}\n\nSegue${l.anexos?.nf && l.anexos?.boleto ? 'm' : ''} ${docs} referente${l.anexos?.nf && l.anexos?.boleto ? 's' : ''} ao consumo de *${mes}* da *${l.empresa}*, no valor de *${money(l.valor)}*${l.previsao ? `, com vencimento em *${fmtDate(l.previsao)}*` : ''}.\n\nQualquer dúvida, estamos à disposição. Obrigado!`;
+    const bol = String(l.forma || '').toUpperCase() === 'BOLETO';
+    return `${oi}\n\nSegue${bol ? 'm a nota fiscal e o boleto referentes' : ' a nota fiscal referente'} ao consumo de *${mes}* da *${l.empresa}*, no valor de *${money(l.valor)}*${l.previsao ? `, com vencimento em *${fmtDate(l.previsao)}*` : ''}.\n\nQualquer dúvida, estamos à disposição. Obrigado!`;
   }
+  // Envio: só abre a conversa com o texto pronto; os documentos são anexados direto no WhatsApp.
   async function anxEnviar(passo) {
     const l = anxLanc(); if (!l) return;
     const w = whatsDe(l); if (!w) return;
-    const tipos = passo === 1 ? ['consumo'] : ['nf', 'boleto'];
     const texto = textoEnvio(l, passo);
-    $('#anxErr').textContent = 'Preparando os arquivos…';
-    try {
-      const files = (await Promise.all(tipos.map(t => anxArquivo(l, t)))).filter(Boolean);
-      let foi = false;
-      if (podeCompartilharArquivos() && navigator.canShare({ files })) {
-        try { await navigator.share({ files, text: texto }); foi = true; }
-        catch (e) { if (e?.name === 'AbortError') { $('#anxErr').textContent = ''; return; } }
-      }
-      if (!foi) {
-        try { await navigator.clipboard.writeText(texto); } catch {}
-        window.open(waLink(w) + '?text=' + encodeURIComponent(texto), '_blank', 'noopener');
-        for (const f of files) await anxBaixar(f);
-        $('#anxErr').textContent = `Conversa aberta com o texto pronto. Arraste ${files.length === 1 ? 'o arquivo baixado' : 'os arquivos baixados'} (${files.map(f => f.name).join(', ')}) para a conversa.`;
-      } else $('#anxErr').textContent = '';
-      if (state.canWrite) await state.db.doc('lancamentos/' + l.id).update({ [passo === 1 ? 'envioConsumo' : 'envioNF']: new Date().toISOString() });
-    } catch { $('#anxErr').textContent = 'Não foi possível preparar os arquivos.'; }
+    try { await navigator.clipboard.writeText(texto); } catch {}
+    window.open(waLink(w) + '?text=' + encodeURIComponent(texto), '_blank', 'noopener');
+    $('#anxErr').textContent = '';
+    if (state.canWrite) { try { await state.db.doc('lancamentos/' + l.id).update({ [passo === 1 ? 'envioConsumo' : 'envioNF']: new Date().toISOString() }); } catch {} }
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-anx]'); if (b) openAnx(b.dataset.anx); });
   $('#dlgAnx').addEventListener('change', e => { const i = e.target.closest('[data-anx-up]'); if (i && i.files[0]) { anxUpload(i.dataset.anxUp, i.files[0]); i.value = ''; } });
