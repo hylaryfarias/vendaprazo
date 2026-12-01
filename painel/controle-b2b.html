@@ -2024,7 +2024,9 @@
     try {
       for (let i = 0; i < a.partes; i++) await state.db.doc(`anexos/${l.id}-${tipo}-${i}`).delete();
       const anexos = { ...l.anexos }; delete anexos[tipo];
-      await state.db.doc('lancamentos/' + l.id).update({ anexos, atualizadoEm: new Date().toISOString() });
+      // "update" junta objetos internos (não apagaria o anexo): grava o lançamento inteiro sem ele.
+      const { id, ...resto } = l;
+      await state.db.doc('lancamentos/' + id).set({ ...resto, anexos, atualizadoEm: new Date().toISOString() });
       toast('Arquivo removido');
     } catch { $('#anxErr').textContent = 'Não foi possível remover.'; }
   }
