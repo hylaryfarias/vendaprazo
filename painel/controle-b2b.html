@@ -156,6 +156,8 @@
   button.clip:hover{border-color:var(--brand);color:var(--brand)}
   button.clip .ck{color:#1A8F47;font-weight:700}
   .anx{display:flex;flex-direction:column;gap:8px}
+  .anx-lista{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .anx-arq{display:flex;gap:10px;align-items:center;justify-content:space-between;min-width:0}
   .anx-slot{display:grid;grid-template-columns:110px 1fr auto;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px}
   .anx-slot b{font-weight:600} .anx-slot .nome{color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .anx-slot .acoes{display:flex;gap:6px;align-items:center}
@@ -1979,14 +1981,17 @@
   document.addEventListener('click', e => { const b = e.target.closest('[data-xlsx]'); if (b) exportarBloco(b.dataset.xlsx, b); });
 
   // ---------- anexos (consumo, nota fiscal, boleto) e envio por WhatsApp ----------
-  // Cada arquivo fica no banco do painel, partido em pedaços (coleção "anexos": {lanc}-{tipo}-{n}).
-  // O lançamento guarda só o resumo em "anexos": {consumo|nf|boleto: {nome, tipo, tam, partes}}.
+  // Cada arquivo fica no banco do painel, partido em pedaços (coleção "anexos": {lanc}-{tipo}-{arq}-{n}).
+  // O lançamento guarda a lista em "anexos": {consumo|nf|boleto: [{arq, nome, tipo, tam, partes}, ...]}.
+  // Formato antigo (um arquivo só, objeto em vez de lista, pedaços {lanc}-{tipo}-{n}) continua sendo lido.
   const ANX = [['consumo', 'Consumo'], ['nf', 'Nota fiscal'], ['boleto', 'Boleto']];
   const ANX_MAX = 4 * 1024 * 1024, ANX_PARTE = 180000;
   const FOLDER_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+  const anxLista = (l, tipo) => { const a = l?.anexos?.[tipo]; return Array.isArray(a) ? a : a ? [a] : []; };
+  const anxParte = (l, tipo, a, i) => `anexos/${l.id}-${tipo}-${a.arq ? a.arq + '-' : ''}${i}`;
   function clipBtn(l) {
     if (!state.canWrite && !l.anexos) return '';
-    const n = ANX.filter(([k]) => l.anexos?.[k]).length;
+    const n = ANX.filter(([k]) => anxLista(l, k).length).length;
     const t = l.envioNF ? `NF e boleto enviados em ${fmtDate(l.envioNF.slice(0, 10))}` : l.envioConsumo ? `Consumo enviado em ${fmtDate(l.envioConsumo.slice(0, 10))}` : 'Documentos: consumo, nota e boleto · envio pelo WhatsApp';
     return `<button type="button" class="clip" data-anx="${esc(l.id)}" title="${esc(t)}" aria-label="Documentos de ${esc(l.empresa)}">${FOLDER_ICON}<span>${n}/3</span>${l.envioNF ? '<span class="ck">✓✓</span>' : l.envioConsumo ? '<span class="ck">✓</span>' : ''}</button>`;
   }
@@ -2000,10 +2005,11 @@
     $('#anxWho').textContent = `${l.empresa} · ${monthName(l.mes)} · ${money(l.valor)}${w ? ' · WhatsApp ' + w : ' · sem WhatsApp cadastrado'}`;
     const ro = state.canWrite ? '' : ' disabled';
     $('#anxSlots').innerHTML = ANX.map(([k, t]) => {
-      const a = l.anexos?.[k];
-      return `<div class="anx-slot" data-anx-drop="${k}"${state.canWrite ? ` title="Arraste o arquivo aqui"` : ''}><b>${t}</b><span class="nome">${a ? esc(a.nome) + ` <span class="note">${Math.max(1, Math.round(a.tam / 1024))} KB</span>` : `<span class="note">${state.canWrite ? 'arraste o arquivo aqui ou' : 'nenhum arquivo'}</span>`}</span>
-        <span class="acoes">${a ? `<button type="button" class="limpar" data-anx-ver="${k}">baixar</button>${state.canWrite ? `<button type="button" class="limpar perigo" data-anx-del="${k}">remover</button>` : ''}` : ''}
-        ${state.canWrite ? `<label class="up">${a ? 'trocar' : 'anexar'}<input type="file" data-anx-up="${k}" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.xls,.csv"${ro}></label>` : ''}</span></div>`;
+      const lista = anxLista(l, k);
+      const arqs = lista.map((a, i) => `<div class="anx-arq"><span class="nome">${esc(a.nome)} <span class="note">${Math.max(1, Math.round(a.tam / 1024))} KB</span></span><span class="acoes"><button type="button" class="limpar" data-anx-ver="${k}:${i}">baixar</button>${state.canWrite ? `<button type="button" class="limpar perigo" data-anx-del="${k}:${i}">remover</button>` : ''}</span></div>`).join('');
+      return `<div class="anx-slot" data-anx-drop="${k}"${state.canWrite ? ` title="Arraste um ou mais arquivos aqui"` : ''}><b>${t}${lista.length > 1 ? ` <span class="note">(${lista.length})</span>` : ''}</b>
+        <div class="anx-lista">${arqs || `<span class="note">${state.canWrite ? 'arraste os arquivos aqui ou' : 'nenhum arquivo'}</span>`}</div>
+        <span class="acoes">${state.canWrite ? `<label class="up">${lista.length ? '+ anexar' : 'anexar'}<input type="file" multiple data-anx-up="${k}" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.xls,.csv"${ro}></label>` : ''}</span></div>`;
     }).join('');
     $('#anxSt1').textContent = l.envioConsumo ? `✓ enviado em ${fmtDate(l.envioConsumo.slice(0, 10))}` : '';
     $('#anxSt2').textContent = l.envioNF ? `✓ enviado em ${fmtDate(l.envioNF.slice(0, 10))}` : '';
@@ -2012,34 +2018,39 @@
     $('#anxDica').textContent = !w ? 'Cadastre o WhatsApp da empresa em Editar para poder enviar.' : 'O envio abre a conversa no WhatsApp com o texto pronto. Anexe os documentos direto na conversa.';
   }
   const b64 = buf => { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
-  async function anxUpload(tipo, f) {
-    const l = anxLanc(); if (!l || !f) return;
-    if (f.size > ANX_MAX) { $('#anxErr').textContent = `Arquivo grande demais (${Math.round(f.size / 1048576 * 10) / 10} MB). O limite é 4 MB.`; return; }
-    $('#anxErr').textContent = 'Enviando arquivo…';
+  // Anexa um ou mais arquivos no mesmo espaço (somam aos que já estão lá).
+  async function anxUpload(tipo, files) {
+    const l = anxLanc(); files = [...(files || [])]; if (!l || !files.length) return;
+    const grandes = files.filter(f => f.size > ANX_MAX);
+    if (grandes.length) { $('#anxErr').textContent = `Grande demais (limite de 4 MB): ${grandes.map(f => f.name).join(', ')}`; files = files.filter(f => f.size <= ANX_MAX); if (!files.length) return; }
+    let lista = anxLista(l, tipo).slice(), feitos = 0;
     try {
-      const dados = b64(await f.arrayBuffer()), partes = Math.ceil(dados.length / ANX_PARTE) || 1;
-      const antigo = l.anexos?.[tipo];
-      for (let i = 0; i < partes; i++) await state.db.doc(`anexos/${l.id}-${tipo}-${i}`).set({ lanc: l.id, tipo, i, dados: dados.slice(i * ANX_PARTE, (i + 1) * ANX_PARTE) });
-      for (let i = partes; antigo && i < antigo.partes; i++) await state.db.doc(`anexos/${l.id}-${tipo}-${i}`).delete();
-      await state.db.doc('lancamentos/' + l.id).update({ anexos: { ...(l.anexos || {}), [tipo]: { nome: f.name, tipo: f.type || 'application/octet-stream', tam: f.size, partes } }, atualizadoEm: new Date().toISOString() });
-      $('#anxErr').textContent = ''; toast('Arquivo anexado');
-    } catch { $('#anxErr').textContent = 'Não foi possível anexar o arquivo.'; }
+      for (const f of files) {
+        $('#anxErr').textContent = `Enviando ${files.length > 1 ? `${feitos + 1}/${files.length}: ` : ''}${f.name}…`;
+        const dados = b64(await f.arrayBuffer()), partes = Math.ceil(dados.length / ANX_PARTE) || 1;
+        const a = { arq: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), nome: f.name, tipo: f.type || 'application/octet-stream', tam: f.size, partes };
+        for (let i = 0; i < partes; i++) await state.db.doc(anxParte(l, tipo, a, i)).set({ lanc: l.id, tipo, arq: a.arq, i, dados: dados.slice(i * ANX_PARTE, (i + 1) * ANX_PARTE) });
+        lista = [...lista, a];
+        await state.db.doc('lancamentos/' + l.id).update({ anexos: { [tipo]: lista }, atualizadoEm: new Date().toISOString() });
+        feitos++;
+      }
+      if (!grandes.length) $('#anxErr').textContent = '';
+      toast(feitos === 1 ? 'Arquivo anexado' : `${feitos} arquivos anexados`);
+    } catch { $('#anxErr').textContent = `Não foi possível anexar${feitos ? ` (${feitos} de ${files.length} foram)` : ''}.`; }
   }
-  async function anxArquivo(l, tipo) {
-    const a = l.anexos?.[tipo]; if (!a) return null;
+  async function anxArquivo(l, tipo, idx) {
+    const a = anxLista(l, tipo)[idx]; if (!a) return null;
     let dados = '';
-    for (let i = 0; i < a.partes; i++) { const d = await state.db.doc(`anexos/${l.id}-${tipo}-${i}`).get(); if (!d.exists) throw new Error('parte'); dados += d.data().dados; }
+    for (let i = 0; i < a.partes; i++) { const d = await state.db.doc(anxParte(l, tipo, a, i)).get(); if (!d.exists) throw new Error('parte'); dados += d.data().dados; }
     const bin = atob(dados), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
     return new File([u], a.nome, { type: a.tipo });
   }
-  async function anxRemover(tipo) {
-    const l = anxLanc(); const a = l?.anexos?.[tipo]; if (!a) return;
+  async function anxRemover(tipo, idx) {
+    const l = anxLanc(); const lista = anxLista(l, tipo), a = lista[idx]; if (!a) return;
     try {
-      for (let i = 0; i < a.partes; i++) await state.db.doc(`anexos/${l.id}-${tipo}-${i}`).delete();
-      const anexos = { ...l.anexos }; delete anexos[tipo];
-      // "update" junta objetos internos (não apagaria o anexo): grava o lançamento inteiro sem ele.
-      const { id, ...resto } = l;
-      await state.db.doc('lancamentos/' + id).set({ ...resto, anexos, atualizadoEm: new Date().toISOString() });
+      for (let i = 0; i < a.partes; i++) await state.db.doc(anxParte(l, tipo, a, i)).delete();
+      // A lista é gravada inteira (listas substituem o campo; não se misturam com a anterior).
+      await state.db.doc('lancamentos/' + l.id).update({ anexos: { [tipo]: lista.filter((_, i) => i !== idx) }, atualizadoEm: new Date().toISOString() });
       toast('Arquivo removido');
     } catch { $('#anxErr').textContent = 'Não foi possível remover.'; }
   }
@@ -2073,12 +2084,12 @@
     const z = e.target.closest('[data-anx-drop]'); e.preventDefault();
     document.querySelectorAll('#dlgAnx .solta').forEach(x => x.classList.remove('solta'));
     if (!z || !state.canWrite) return;
-    const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) anxUpload(z.dataset.anxDrop, f);
+    if (e.dataTransfer.files && e.dataTransfer.files.length) anxUpload(z.dataset.anxDrop, e.dataTransfer.files);
   });
-  $('#dlgAnx').addEventListener('change', e => { const i = e.target.closest('[data-anx-up]'); if (i && i.files[0]) { anxUpload(i.dataset.anxUp, i.files[0]); i.value = ''; } });
+  $('#dlgAnx').addEventListener('change', e => { const i = e.target.closest('[data-anx-up]'); if (i && i.files.length) { const fs = [...i.files]; i.value = ''; anxUpload(i.dataset.anxUp, fs); } });
   $('#dlgAnx').addEventListener('click', async e => {
-    const v = e.target.closest('[data-anx-ver]'); if (v) { try { const f = await anxArquivo(anxLanc(), v.dataset.anxVer); if (f) await anxBaixar(f); } catch { $('#anxErr').textContent = 'Não foi possível abrir o arquivo.'; } return; }
-    const d = e.target.closest('[data-anx-del]'); if (d) { anxRemover(d.dataset.anxDel); return; }
+    const v = e.target.closest('[data-anx-ver]'); if (v) { try { const [t, i] = v.dataset.anxVer.split(':'); const f = await anxArquivo(anxLanc(), t, +i); if (f) await anxBaixar(f); } catch { $('#anxErr').textContent = 'Não foi possível abrir o arquivo.'; } return; }
+    const d = e.target.closest('[data-anx-del]'); if (d) { const [t, i] = d.dataset.anxDel.split(':'); anxRemover(t, +i); return; }
     if (e.target.closest('#anxEnv1')) anxMarcar(1);
     if (e.target.closest('#anxEnv2')) anxMarcar(2);
   });
