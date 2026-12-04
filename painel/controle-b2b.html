@@ -1244,6 +1244,8 @@
   // Relatório de vendas por cliente dos convênios (vem acumulado no período, vários dias juntos):
   // um registro por pessoa e período (16 a 15), com o total acumulado; cada relatório novo substitui o anterior.
   const CONVENIOS = ['RAGGA', 'VESPA', 'MEL', 'MARLAY'];
+  // Nome de cada convênio no texto do WhatsApp.
+  const CONV_NOME = { RAGGA: 'RAGGA GESTÃO', VESPA: 'RAGGA INSUMOS (VESPA)', MEL: 'RAGGA MARKETING E VENDAS (MEL)', MARLAY: 'MARLAY' };
   // Limite por pessoa no período 16 a 15: valor por dia × dias úteis (segunda a sexta, sem feriado nacional nem o municipal de Londrina, 10/12).
   // MARLAY não tem limite. Amanda Galvão, Luiz Otávio e Marcelo têm R$ 100 por dia; o resto, R$ 35.
   const LIMITE_DIA = 35, LIMITE_ESPECIAL = 100;
@@ -1365,13 +1367,13 @@
     [...CONVENIOS, ''].forEach(g => {
       const xs = rows.filter(c => grupo(c) === g), d = soma(xs, doBloco), a = soma(xs, ate);
       if (!g && !a) return;
-      L.push(`*${g || 'Sem convênio'}* · ${varios ? 'no período' : 'dia'} ${d ? money(d) : '—'} · acum. ${a ? money(a) : '—'}`);
+      L.push(`*${CONV_NOME[g] || 'Sem convênio'}* · ${varios ? 'no período' : 'dia'} ${d ? money(d) : '—'} · acum. ${a ? money(a) : '—'}`);
     });
     const comLim = rows.filter(c => limite(c) != null && ate(c) > 0).map(c => ({ c, a: ate(c), l: limite(c) }));
     const porNome = (x, y) => String(x.c.nome).localeCompare(String(y.c.nome), 'pt-BR', { sensitivity: 'base' });
     const acima = comLim.filter(x => x.a - x.l > 0.005).sort(porNome);
     const perto = comLim.filter(x => x.a - x.l <= 0.005 && x.a >= x.l * 0.8).sort(porNome);
-    const nomeC = c => `${c.nome} (${grupo(c) || 'sem convênio'})`;
+    const nomeC = c => `${c.nome} (${CONV_NOME[grupo(c)] || 'sem convênio'})`;
     L.push('', '⚠️ *Acima do limite do mês*', ...(acima.length ? acima.map(x => `• ${nomeC(x.c)}: ${money(x.a)} de ${money(x.l)} · ${money(x.a - x.l)} acima`) : ['• Ninguém']));
     L.push('', '🟡 *Perto do limite (80% ou mais)*', ...(perto.length ? perto.map(x => `• ${nomeC(x.c)}: ${money(x.a)} de ${money(x.l)} (${Math.floor(x.a / x.l * 100)}%)`) : ['• Ninguém']));
     $('#vWpp').textContent = L.join('\n');
