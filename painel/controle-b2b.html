@@ -1920,7 +1920,7 @@
     $('#fSecao').value = l?.secao || '';
     $('#gruposList').innerHTML = [...new Set([...state.lancs.values()].map(x => x.grupo).filter(Boolean))].sort().map(g => `<option value="${esc(g)}">`).join('');
     $('#fEmpresa').value = l?.empresa || '';
-    $('#fEmpInfo').textContent = '';
+    $('#fEmpInfo').textContent = ''; autoEmp = {};
     $('#empresasList').innerHTML = [...new Set([...state.lancs.values()].map(x => String(x.empresa || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')).map(n => `<option value="${esc(n)}">`).join('');
     $('#fCnpj').value = l?.cnpj || '';
     $('#fWhats').value = l ? whatsDe(l) : '';
@@ -1956,17 +1956,21 @@
   $('#addBtn').addEventListener('click', () => { if (state.cur) openEdit(null); });
   // Empresa escolhida da lista: traz CNPJ, contato, e-mails, loja e, em lançamento novo, forma, seção, grupo e marcador
   // do lançamento mais recente dessa empresa. Só preenche campo vazio; valor, previsão e observação ficam como estão.
+  // autoEmp guarda o que foi trazido da lista: ao trocar de empresa, esses campos são limpos (se você não os alterou) e preenchidos de novo.
+  let autoEmp = {};
   function preencheEmpresa() {
     const nome = $('#fEmpresa').value.trim().toUpperCase();
+    Object.entries(autoEmp).forEach(([id, v]) => { if ($(id).value === v) $(id).value = ''; });
+    autoEmp = {};
     if (!nome) { $('#fEmpInfo').textContent = ''; return; }
     const base = [...state.lancs.values()].filter(x => String(x.empresa || '').trim().toUpperCase() === nome && x.id !== editId)
       .sort((a, b) => String(b.mes || '').localeCompare(String(a.mes || '')) || (b.ordem ?? 0) - (a.ordem ?? 0))[0];
-    if (!base) { $('#fEmpInfo').textContent = ''; return; }
+    if (!base) { $('#fEmpInfo').textContent = ''; atualizaEncForm(); return; }
     const achou = (campo, xs) => (xs.map(x => campo(x)).find(v => v) || '');
     const todas = [...state.lancs.values()].filter(x => String(x.empresa || '').trim().toUpperCase() === nome)
       .sort((a, b) => String(b.mes || '').localeCompare(String(a.mes || '')) || (b.ordem ?? 0) - (a.ordem ?? 0));
     const vazio = id => !$(id).value.trim();
-    const pos = (id, v) => { if (v && vazio(id)) $(id).value = v; };
+    const pos = (id, v) => { if (v && vazio(id)) { $(id).value = v; autoEmp[id] = $(id).value; } };
     pos('#fCnpj', achou(x => x.cnpj, todas));
     pos('#fWhats', whatsDe(base) || achou(x => x.whats, todas));
     pos('#fContato', contatoNomeDe(base) || achou(x => x.contatoNome, todas));
