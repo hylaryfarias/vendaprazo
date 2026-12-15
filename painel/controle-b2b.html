@@ -1965,9 +1965,10 @@
   const digitos = v => String(v || '').replace(/\D/g, '');
   function gruposEmpresa() {
     const porNome = new Map();
+    // Lançamento marcado com foraCadastro (cliente pontual) não entra na lista.
     [...state.lancs.values()].forEach(l => {
       const nome = String(l.empresa || '').trim(), k = chaveEmp(nome);
-      if (!k) return;
+      if (!k || l.foraCadastro) return;
       const g = porNome.get(k) || { chaves: new Set([k]), nomes: new Set(), docs: new Set(), lancs: [] };
       g.nomes.add(nome); if (digitos(l.cnpj)) g.docs.add(digitos(l.cnpj)); g.lancs.push(l); porNome.set(k, g);
     });
