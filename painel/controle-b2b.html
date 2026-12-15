@@ -460,7 +460,7 @@
         <select id="fBloco"><option value="mensal">Mensal</option><option value="semanal">Semanal (vendas do Luiz)</option></select></div>
       <div class="fld"><label for="fTag">Marcador</label>
         <select id="fTag"><option value="">—</option><option value="convenio">Convênio</option><option value="nao precisa nf">Não precisa NF</option></select></div>
-      <div class="fld full"><label for="fEmpresa">Empresa</label><input id="fEmpresa" type="text" required></div>
+      <div class="fld full"><label for="fEmpresa">Empresa</label><input id="fEmpresa" type="text" list="empresasList" autocomplete="off" placeholder="Digite ou escolha da lista" required><datalist id="empresasList"></datalist><span class="note" id="fEmpInfo"></span></div>
       <div class="fld"><label for="fCnpj">CNPJ / CPF</label><input id="fCnpj" type="text" inputmode="numeric" maxlength="18" placeholder="CPF ou CNPJ"></div>
       <div class="fld"><label for="fWhats">WhatsApp de contato</label><input id="fWhats" type="tel" placeholder="(43) 99999-9999"></div>
       <div class="fld full"><label for="fEmails">E-mails de contato</label><input id="fEmails" type="text" placeholder="separe por vírgula"></div>
@@ -1920,6 +1920,8 @@
     $('#fSecao').value = l?.secao || '';
     $('#gruposList').innerHTML = [...new Set([...state.lancs.values()].map(x => x.grupo).filter(Boolean))].sort().map(g => `<option value="${esc(g)}">`).join('');
     $('#fEmpresa').value = l?.empresa || '';
+    $('#fEmpInfo').textContent = '';
+    $('#empresasList').innerHTML = [...new Set([...state.lancs.values()].map(x => String(x.empresa || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')).map(n => `<option value="${esc(n)}">`).join('');
     $('#fCnpj').value = l?.cnpj || '';
     $('#fWhats').value = l ? whatsDe(l) : '';
     $('#fContato').value = l ? contatoNomeDe(l) : '';
@@ -1952,6 +1954,37 @@
     $('#fValor').focus(); $('#fValor').select();
   });
   $('#addBtn').addEventListener('click', () => { if (state.cur) openEdit(null); });
+  // Empresa escolhida da lista: traz CNPJ, contato, e-mails, loja e, em lançamento novo, forma, seção, grupo e marcador
+  // do lançamento mais recente dessa empresa. Só preenche campo vazio; valor, previsão e observação ficam como estão.
+  function preencheEmpresa() {
+    const nome = $('#fEmpresa').value.trim().toUpperCase();
+    if (!nome) { $('#fEmpInfo').textContent = ''; return; }
+    const base = [...state.lancs.values()].filter(x => String(x.empresa || '').trim().toUpperCase() === nome && x.id !== editId)
+      .sort((a, b) => String(b.mes || '').localeCompare(String(a.mes || '')) || (b.ordem ?? 0) - (a.ordem ?? 0))[0];
+    if (!base) { $('#fEmpInfo').textContent = ''; return; }
+    const achou = (campo, xs) => (xs.map(x => campo(x)).find(v => v) || '');
+    const todas = [...state.lancs.values()].filter(x => String(x.empresa || '').trim().toUpperCase() === nome)
+      .sort((a, b) => String(b.mes || '').localeCompare(String(a.mes || '')) || (b.ordem ?? 0) - (a.ordem ?? 0));
+    const vazio = id => !$(id).value.trim();
+    const pos = (id, v) => { if (v && vazio(id)) $(id).value = v; };
+    pos('#fCnpj', achou(x => x.cnpj, todas));
+    pos('#fWhats', whatsDe(base) || achou(x => x.whats, todas));
+    pos('#fContato', contatoNomeDe(base) || achou(x => x.contatoNome, todas));
+    pos('#fEmails', emailsDe(base) || achou(x => x.emails, todas));
+    pos('#fLoja', base.loja);
+    if (!editId) {
+      const forma = (base.forma || '').toUpperCase().startsWith('PERMU') ? 'PERMUTA' : base.forma;
+      if (forma) { if (![...$('#fForma').options].some(o => o.value === forma)) $('#fForma').add(new Option(forma)); $('#fForma').value = forma; }
+      if (base.secao) $('#fSecao').value = base.secao;
+      if (base.grupo) $('#fGrupo').value = base.grupo;
+      if (base.tag) $('#fTag').value = base.tag;
+      if (base.bloco) $('#fBloco').value = base.bloco;
+    }
+    $('#fEmpInfo').textContent = `Dados trazidos de ${monthName(base.mes)}${base.valor ? ' · último valor ' + money(base.valor) : ''}`;
+    atualizaEncForm();
+  }
+  $('#fEmpresa').addEventListener('change', preencheEmpresa);
+  $('#fEmpresa').addEventListener('input', e => { if (!e.inputType || e.inputType === 'insertReplacementText') preencheEmpresa(); });
   // CPF/CNPJ: máscara enquanto digita. Até 11 dígitos fica como CPF (000.000.000-00); passou disso, CNPJ (00.000.000/0000-00).
   const mascaraDoc = v => {
     const d = String(v || '').replace(/\D/g, '').slice(0, 14);
