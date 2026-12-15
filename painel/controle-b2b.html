@@ -479,6 +479,7 @@
     <div class="dlgacts">
       <button class="limpar perigo" id="delBtn" type="button" hidden>Excluir</button>
       <div class="right">
+        <button class="neutro" type="button" id="dupBtn" hidden title="Abre um novo lançamento já preenchido com os dados deste">Duplicar</button>
         <button class="neutro" type="button" data-close>Cancelar</button>
         <button class="pick" type="submit" id="editSave">Salvar</button>
       </div>
@@ -889,7 +890,7 @@
     const rest = s === 'parcial' ? `<span class="rest">falta ${money(saldo(l))}</span>` : '';
     const acts = state.canWrite ? `<div class="acts">
         ${s === 'permuta' ? '' : (l.dataPagamento ? `<button class="limpar" data-act="pay" data-id="${esc(l.id)}">Ver baixa</button>` : `<button class="pick sm" data-act="pay" data-id="${esc(l.id)}">Dar baixa</button>`)}
-        <button class="limpar" data-act="edit" data-id="${esc(l.id)}">Editar</button>${clipBtn(l)}</div>` : (l.anexos ? `<div class="acts">${clipBtn(l)}</div>` : '');
+        <button class="limpar" data-act="edit" data-id="${esc(l.id)}">Editar</button><button class="limpar" data-act="dup" data-id="${esc(l.id)}" title="Novo lançamento com os dados deste">Duplicar</button>${clipBtn(l)}</div>` : (l.anexos ? `<div class="acts">${clipBtn(l)}</div>` : '');
     return `<tr>
       <td class="emp"><div class="co">${esc(l.empresa)}${tag}</div>${l.cnpj ? `<div class="meta">${esc(l.cnpj)}</div>` : ''}</td>
       <td><span class="lojatxt">${esc(l.loja || '')}</span></td>
@@ -1816,7 +1817,7 @@
     const add = e.target.closest('[data-add]');
     if (add) { if (state.cur) openEdit(null, add.dataset.add); return; }
     const act = e.target.closest('[data-act]');
-    if (act) { const l = state.lancs.get(act.dataset.id); if (!l) return; act.dataset.act === 'pay' ? openPay(l) : openEdit(l); return; }
+    if (act) { const l = state.lancs.get(act.dataset.id); if (!l) return; if (act.dataset.act === 'pay') openPay(l); else { openEdit(l); if (act.dataset.act === 'dup') $('#dupBtn').click(); } return; }
     const close = e.target.closest('[data-close]');
     if (close) close.closest('dialog').close();
   });
@@ -1869,9 +1870,9 @@
   });
 
   // Lançamento
-  let editId = null, delArmed = false;
+  let editId = null, delArmed = false, dupOrdem = null;
   function openEdit(l, blocoNovo) {
-    editId = l ? l.id : null; delArmed = false;
+    editId = l ? l.id : null; delArmed = false; dupOrdem = null;
     $('#editTitle').textContent = l ? 'Editar lançamento' : `Novo lançamento ${blocoNovo === 'semanal' ? 'no Semanal' : blocoNovo === 'mensal' ? 'no Mensal' : ''} · ${monthName(state.cur)}`.replace('  ', ' ');
     $('#fBloco').value = l?.bloco || blocoNovo || 'mensal';
     $('#fTag').value = l?.tag || '';
@@ -1893,9 +1894,23 @@
     $('#fPrevNota').value = l?.previsaoNota || '';
     $('#fObs').value = l?.obs || '';
     $('#delBtn').hidden = !l; $('#delBtn').textContent = 'Excluir';
+    $('#dupBtn').hidden = !l || !state.canWrite;
     $('#editErr').textContent = '';
-    $('#dlgEdit').showModal();
+    if (!$('#dlgEdit').open) $('#dlgEdit').showModal();
   }
+  // Duplicar: mantém tudo o que está no formulário e passa a salvar como lançamento novo, logo abaixo do original.
+  $('#dupBtn').addEventListener('click', () => {
+    const orig = state.lancs.get(editId);
+    if (!orig) return;
+    editId = null; delArmed = false;
+    const prox = [...state.lancs.values()].filter(x => x.mes === state.cur && (x.ordem ?? 0) > (orig.ordem ?? 0)).reduce((m, x) => Math.min(m, x.ordem), Infinity);
+    dupOrdem = prox === Infinity ? Date.now() : ((orig.ordem ?? 0) + prox) / 2;
+    $('#editTitle').textContent = `Duplicar lançamento · ${monthName(state.cur)}`;
+    $('#delBtn').hidden = true; $('#dupBtn').hidden = true;
+    $('#editErr').textContent = '';
+    toast('Cópia de ' + (orig.empresa || 'lançamento') + ': ajuste o que mudar e salve');
+    $('#fValor').focus(); $('#fValor').select();
+  });
   $('#addBtn').addEventListener('click', () => { if (state.cur) openEdit(null); });
   $('#editForm').addEventListener('submit', async e => {
     e.preventDefault();
@@ -1910,9 +1925,9 @@
     };
     const ok = await write(async () => {
       if (editId) await state.db.doc('lancamentos/' + editId).update(body);
-      else await state.db.collection('lancamentos').doc().set({ ...body, mes: state.cur, ordem: Date.now(), dataPagamento: '', valorRecebido: null, obsPagamento: '' });
+      else await state.db.collection('lancamentos').doc().set({ ...body, mes: state.cur, ordem: dupOrdem ?? Date.now(), dataPagamento: '', valorRecebido: null, obsPagamento: '' });
     }, $('#editErr'));
-    if (ok) { state.writeConfirmed = true; $('#dlgEdit').close(); toast(editId ? 'Lançamento atualizado' : 'Lançamento incluído'); }
+    if (ok) { state.writeConfirmed = true; $('#dlgEdit').close(); toast(editId ? 'Lançamento atualizado' : dupOrdem != null ? 'Lançamento duplicado' : 'Lançamento incluído'); }
   });
   $('#delBtn').addEventListener('click', async () => {
     if (!delArmed) { delArmed = true; $('#delBtn').textContent = 'Clique de novo para excluir'; return; }
