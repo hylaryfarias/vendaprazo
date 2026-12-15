@@ -1921,7 +1921,7 @@
     $('#gruposList').innerHTML = [...new Set([...state.lancs.values()].map(x => x.grupo).filter(Boolean))].sort().map(g => `<option value="${esc(g)}">`).join('');
     $('#fEmpresa').value = l?.empresa || '';
     $('#fEmpInfo').textContent = ''; autoEmp = {};
-    $('#empresasList').innerHTML = [...new Set([...state.lancs.values()].map(x => String(x.empresa || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')).map(n => `<option value="${esc(n)}">`).join('');
+    $('#empresasList').innerHTML = gruposEmpresa().map(g => `<option value="${esc(g.nome)}">`).join('');
     $('#fCnpj').value = l?.cnpj || '';
     $('#fWhats').value = l ? whatsDe(l) : '';
     $('#fContato').value = l ? contatoNomeDe(l) : '';
@@ -1958,16 +1958,44 @@
   // do lançamento mais recente dessa empresa. Só preenche campo vazio; valor, previsão e observação ficam como estão.
   // autoEmp guarda o que foi trazido da lista: ao trocar de empresa, esses campos são limpos (se você não os alterou) e preenchidos de novo.
   let autoEmp = {};
+  // Lista de empresas sem duplicatas: junta nomes iguais sem acento/pontuação (IMOBILIARIA × IMOBILIÁRIA CRUCIOL) e nomes em que
+  // um começa pelo outro com o mesmo CNPJ (BCALDI × BCALDI - CALDI GONGORA, MS SERVIÇO × MS SERVICOS EMPRESARIAIS).
+  // Na lista aparece a versão mais completa (o nome mais longo).
+  const chaveEmp = n => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const digitos = v => String(v || '').replace(/\D/g, '');
+  function gruposEmpresa() {
+    const porNome = new Map();
+    [...state.lancs.values()].forEach(l => {
+      const nome = String(l.empresa || '').trim(), k = chaveEmp(nome);
+      if (!k) return;
+      const g = porNome.get(k) || { chaves: new Set([k]), nomes: new Set(), docs: new Set(), lancs: [] };
+      g.nomes.add(nome); if (digitos(l.cnpj)) g.docs.add(digitos(l.cnpj)); g.lancs.push(l); porNome.set(k, g);
+    });
+    const gs = [...porNome.values()];
+    for (let i = 0; i < gs.length; i++) for (let j = i + 1; j < gs.length; j++) {
+      const a = gs[i], b = gs[j];
+      if (!a || !b) continue;
+      const prefixo = [...a.chaves].some(x => [...b.chaves].some(y => x.startsWith(y) || y.startsWith(x)));
+      if (prefixo && [...a.docs].some(d => b.docs.has(d))) {
+        b.chaves.forEach(x => a.chaves.add(x)); b.nomes.forEach(x => a.nomes.add(x)); b.docs.forEach(x => a.docs.add(x)); a.lancs.push(...b.lancs);
+        gs[j] = null; j = i;
+      }
+    }
+    return gs.filter(Boolean).map(g => ({ ...g, nome: [...g.nomes].sort((x, y) => y.length - x.length || /[^\x00-\x7f]/.test(y) - /[^\x00-\x7f]/.test(x) || x.localeCompare(y))[0] }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  }
   function preencheEmpresa() {
     const nome = $('#fEmpresa').value.trim().toUpperCase();
     Object.entries(autoEmp).forEach(([id, v]) => { if ($(id).value === v) $(id).value = ''; });
     autoEmp = {};
     if (!nome) { $('#fEmpInfo').textContent = ''; return; }
-    const base = [...state.lancs.values()].filter(x => String(x.empresa || '').trim().toUpperCase() === nome && x.id !== editId)
+    const grupo = gruposEmpresa().find(g => g.chaves.has(chaveEmp(nome)));
+    const doGrupo = grupo ? grupo.lancs : [];
+    const base = doGrupo.filter(x => x.id !== editId)
       .sort((a, b) => String(b.mes || '').localeCompare(String(a.mes || '')) || (b.ordem ?? 0) - (a.ordem ?? 0))[0];
     if (!base) { $('#fEmpInfo').textContent = ''; atualizaEncForm(); return; }
     const achou = (campo, xs) => (xs.map(x => campo(x)).find(v => v) || '');
-    const todas = [...state.lancs.values()].filter(x => String(x.empresa || '').trim().toUpperCase() === nome)
+    const todas = [...doGrupo]
       .sort((a, b) => String(b.mes || '').localeCompare(String(a.mes || '')) || (b.ordem ?? 0) - (a.ordem ?? 0));
     const vazio = id => !$(id).value.trim();
     const pos = (id, v) => { if (v && vazio(id)) { $(id).value = v; autoEmp[id] = $(id).value; } };
