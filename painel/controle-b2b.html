@@ -1,3 +1,4 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Controle B2B</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -460,7 +461,7 @@
       <div class="fld"><label for="fTag">Marcador</label>
         <select id="fTag"><option value="">—</option><option value="convenio">Convênio</option><option value="nao precisa nf">Não precisa NF</option></select></div>
       <div class="fld full"><label for="fEmpresa">Empresa</label><input id="fEmpresa" type="text" required></div>
-      <div class="fld"><label for="fCnpj">CNPJ / CPF</label><input id="fCnpj" type="text"></div>
+      <div class="fld"><label for="fCnpj">CNPJ / CPF</label><input id="fCnpj" type="text" inputmode="numeric" maxlength="18" placeholder="CPF ou CNPJ"></div>
       <div class="fld"><label for="fWhats">WhatsApp de contato</label><input id="fWhats" type="tel" placeholder="(43) 99999-9999"></div>
       <div class="fld full"><label for="fEmails">E-mails de contato</label><input id="fEmails" type="text" placeholder="separe por vírgula"></div>
       <div class="fld"><label for="fContato">Nome do contato</label><input id="fContato" type="text" placeholder="Quem atende no WhatsApp"></div>
@@ -706,7 +707,7 @@
   }
 
   function setMonth(ym) {
-    state.cur = ym;
+    state.cur = ym; state.vCiclo = null;
     try { localStorage.setItem('b2b.month', ym); } catch {}
     render();
   }
@@ -1250,25 +1251,41 @@
   // Limite por pessoa no período 16 a 15: valor por dia × dias úteis (segunda a sexta, sem feriado nacional nem o municipal de Londrina, 10/12).
   // MARLAY não tem limite. Amanda Galvão, Luiz Otávio e Marcelo têm R$ 100 por dia; o resto, R$ 35.
   const LIMITE_DIA = 35, LIMITE_ESPECIAL = 100;
+  // "Muito acima": excesso de 20% ou mais sobre o limite do mês. Recebe 🚨 no WhatsApp (a diferença é descontada do salário).
+  const ALERTA_EXCESSO = 0.20;
   const ESPECIAIS = [/^AMANDA GALV[AÃ]O\b/, /^LUIZ OT[AÁ]VIO\b/, /^MARCELO\b/];
+  // Exceções que valem a partir de um período (ciclo = mês em que o período termina): Larissa tem R$ 100 por dia desde 16/12/2026 a 15/01/2027.
+  const ESPECIAIS_DESDE = [[/^LARISSA CRISTINE MAIA RODRIGUES\b/, '2027-01']];
   const FERIADOS = new Set(['2026-11-02', '2026-11-15', '2026-11-20', '2026-12-10', '2026-12-25', '2027-01-01', '2027-04-02', '2027-04-21', '2027-05-01', '2027-09-07', '2027-10-12', '2027-11-02', '2027-11-15', '2027-11-20', '2027-12-10', '2027-12-25', '2028-01-01']);
-  const diasUteis = ciclo => {
+  // Admissão ou desligamento no meio do período: conta só os dias úteis em que a pessoa estava na empresa
+  // (campos "admissao" e "desligamento" do documento, AAAA-MM-DD, ambos os dias contados).
+  const diasUteis = (ciclo, de, ate) => {
     let n = 0;
-    for (let d = new Date(addMonths(ciclo, -1) + '-16T12:00:00'); ; d.setDate(d.getDate() + 1)) {
+    const ini = [addMonths(ciclo, -1) + '-16', de || ''].sort().pop(), fim = [ciclo + '-15', ate || '9999-12-31'].sort()[0];
+    for (let d = new Date(ini + 'T12:00:00'); ; d.setDate(d.getDate() + 1)) {
       const iso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-      if (iso > ciclo + '-15') break;
+      if (iso > fim) break;
       if (d.getDay() % 6 && !FERIADOS.has(iso)) n++;
     }
     return n;
   };
-  const limiteDia = c => Number(c.limiteDia) || (ESPECIAIS.some(re => re.test(String(c.nome || '').toUpperCase().trim())) ? LIMITE_ESPECIAL : LIMITE_DIA);
+  const limiteDia = c => { const n = String(c.nome || '').toUpperCase().trim(); return Number(c.limiteDia) || (ESPECIAIS.some(re => re.test(n)) || ESPECIAIS_DESDE.some(([re, desde]) => String(c.ciclo || '') >= desde && re.test(n)) ? LIMITE_ESPECIAL : LIMITE_DIA); };
+  // Consumo lançado no Teknisa (lojas que saíram do Cloud): fica no campo "tek", com a mesma forma de "dias",
+  // e soma junto em tudo (total, limite, dia a dia, WhatsApp). A importação do Cloud preserva esse campo.
+  const juntaDias = (a, b) => { const r = {}; [a || {}, b || {}].forEach(m => Object.entries(m).forEach(([d, x]) => { const y = (r[d] ||= { v: 0, q: 0, l: {} }); y.v = Math.round((y.v + (Number(x.v) || 0)) * 100) / 100; y.q += Number(x.q) || 0; Object.entries(x.l || {}).forEach(([k, v]) => { y.l[k] = Math.round(((y.l[k] || 0) + (Number(v) || 0)) * 100) / 100; }); })); return r; };
+  const diasDe = c => c.tek ? juntaDias(c.dias, c.tek) : (c.dias || {});
+  // A aba Convênios tem o seu próprio período (16 a 15), independente dos cartões de Recebimentos B2B:
+  // sem escolha, vale o período do cartão aberto; as setas andam pelos períodos com dados e pelo período de hoje.
+  const ciclosConv = () => [...new Set([...[...state.conv.values()].map(c => c.ciclo).filter(Boolean), cicloDe(isoToday()), ...monthList().map(m => addMonths(m, 1))])].sort();
+  const cicloConv = () => state.vCiclo || addMonths(state.cur, 1);
   function renderConv() {
-    const ciclo = addMonths(state.cur, 1), q = state.vBusca.trim().toLowerCase();
-    const du = diasUteis(ciclo);
-    $('#vPer').innerHTML = `<span class="dper">Período <b>${esc(cicloNome(ciclo))}</b> · ${du} dias úteis · limite ${money(LIMITE_DIA * du)} por pessoa (${money(LIMITE_DIA)}/dia)</span>`;
+    const ciclo = cicloConv(), q = state.vBusca.trim().toLowerCase();
+    const du = diasUteis(ciclo), cs = ciclosConv(), ic = cs.indexOf(ciclo);
+    $('#vPer').innerHTML = `<span class="dper"><button type="button" class="limpar" data-vciclo="${esc(cs[ic - 1] || '')}"${ic > 0 ? '' : ' disabled'} aria-label="Período anterior">‹</button> Período <b>${esc(cicloNome(ciclo))}</b> <button type="button" class="limpar" data-vciclo="${esc(cs[ic + 1] || '')}"${ic >= 0 && ic < cs.length - 1 ? '' : ' disabled'} aria-label="Próximo período">›</button> · ${du} dias úteis · limite ${money(LIMITE_DIA * du)} por pessoa (${money(LIMITE_DIA)}/dia)</span>`;
     const rows = [...state.conv.values()].filter(c => c.ciclo === ciclo && ((Number(c.valor) || 0) || (Number(c.qtd) || 0)));
     const grupo = c => CONVENIOS.includes(c.convenio) ? c.convenio : '';
-    const limite = c => grupo(c) === 'MARLAY' ? null : limiteDia(c) * du;
+    const duDe = c => c.admissao || c.desligamento ? diasUteis(ciclo, c.admissao, c.desligamento) : du;
+    const limite = c => grupo(c) === 'MARLAY' ? null : limiteDia(c) * duDe(c);
     const saldo = c => { const l = limite(c); return l == null ? null : l - (Number(c.valor) || 0); };
     const acima = xs => xs.filter(c => (saldo(c) ?? 0) < -0.005);
     const excesso = xs => acima(xs).reduce((s, c) => s - saldo(c), 0);
@@ -1300,13 +1317,13 @@
       const v = soma(xs), open = state.vOpen.has(g) || !!q, a = acima(xs);
       html += `<tr class="loja-row${open ? ' aberta' : ''}" data-vg="${esc(g)}" tabindex="0" aria-expanded="${open}"><td><span class="seta" aria-hidden="true">${xs.length ? (open ? '▾' : '▸') : ''}</span> <b>${esc(g || 'Sem convênio definido')}</b> <span class="note">· ${nP(xs.length)}</span></td><td></td><td></td><td class="r money">${xs.length ? money(v) : '<span class="note">—</span>'}</td><td class="r">${g === 'MARLAY' ? '<span class="note">sem limite</span>' : ''}</td><td class="r">${a.length ? `<span class="vac">${a.length} acima · ${money(excesso(xs))}</span>` : ''}</td></tr>`;
       if (open) xs.forEach(c => {
-        const sel = `<select class="vsel" data-vconv="${esc(c.id)}" aria-label="Convênio de ${esc(c.nome)}"${ro}>${['', ...CONVENIOS].map(o => `<option value="${o}"${o === grupo(c) ? ' selected' : ''}>${o || 'definir…'}</option>`).join('')}</select>`;
-        const l = limite(c), ds = Object.keys(c.dias || {}).sort(), po = ds.length && state.vPOpen.has(c.id);
-        html += `<tr class="pessoa${ds.length ? ' vp-row' : ''}${po ? ' aberta' : ''}"${ds.length ? ` data-vp="${esc(c.id)}" tabindex="0" aria-expanded="${!!po}" title="Clique para ver dia a dia"` : ''}><td><span class="seta" aria-hidden="true">${ds.length ? (po ? '▾' : '▸') : ''}</span>${esc(c.nome)}</td><td>${sel}</td><td class="r">${c.ultima ? fmtDate(c.ultima).slice(0, 5) : '—'}</td><td class="r money">${money(c.valor)}</td><td class="r" style="white-space:nowrap">${l == null ? '<span class="note">sem limite</span>' : `<span class="note">${money(limiteDia(c))}/dia ·</span> ${money(l)}`}</td><td class="r">${celSaldo(c)}</td></tr>`;
+        const sel = `<select class="vsel" data-vconv="${esc(c.id)}" aria-label="Convênio de ${esc(c.nome)}"${ro}>${['', ...CONVENIOS].map(o => `<option value="${o}"${o === grupo(c) ? ' selected' : ''}>${o || 'definir…'}</option>`).join('')}</select>${!grupo(c) && state.canWrite ? ` <button type="button" class="limpar perigo" data-vdel="${esc(c.id)}" title="Excluir este registro do painel">excluir</button>` : ''}`;
+        const l = limite(c), dd = diasDe(c), ds = Object.keys(dd).sort(), po = ds.length && state.vPOpen.has(c.id);
+        html += `<tr class="pessoa${ds.length ? ' vp-row' : ''}${po ? ' aberta' : ''}"${ds.length ? ` data-vp="${esc(c.id)}" tabindex="0" aria-expanded="${!!po}" title="Clique para ver dia a dia"` : ''}><td><span class="seta" aria-hidden="true">${ds.length ? (po ? '▾' : '▸') : ''}</span>${esc(c.nome)}${c.admissao ? `<span class="onde">admissão em ${fmtDate(c.admissao)}</span>` : ''}${c.desligamento ? `<span class="onde">desligamento em ${fmtDate(c.desligamento)}</span>` : ''}</td><td>${sel}</td><td class="r">${c.ultima ? fmtDate(c.ultima).slice(0, 5) : '—'}</td><td class="r money">${money(c.valor)}</td><td class="r" style="white-space:nowrap">${l == null ? '<span class="note">sem limite</span>' : `<span class="note">${money(limiteDia(c))}/dia${duDe(c) !== du ? ` × ${duDe(c)} dias` : ''} ·</span> ${money(l)}`}</td><td class="r">${celSaldo(c)}</td></tr>`;
         if (po) {
           let ac = 0;
           ds.forEach(d => {
-            const x = c.dias[d]; ac += Number(x.v) || 0;
+            const x = dd[d]; ac += Number(x.v) || 0;
             const lojas = Object.keys(x.l || {}).sort((a, b) => x.l[b] - x.l[a]).join(', ');
             html += `<tr class="vdia"><td><b>${fmtDate(d).slice(0, 5)}</b> <span class="wd">${SEMANA[new Date(d + 'T12:00:00').getDay()]}</span>${lojas ? `<span class="onde">${esc(lojas)}</span>` : ''}</td><td></td><td></td><td class="r money">${money(x.v)}</td><td class="r"><span class="note">acum. ${money(ac)}</span></td><td></td></tr>`;
           });
@@ -1321,7 +1338,7 @@
   // Resumo para WhatsApp: os dias do texto são marcados no calendário do período (16 a 15).
   // O relatório é D+1: sem escolha, vem o último envio — o último dia lançado, e sexta, sábado e domingo juntos (enviados na segunda).
   function renderConvWpp(ciclo, rows, grupo, limite) {
-    const dias = [...new Set(rows.flatMap(c => Object.keys(c.dias || {})))].sort(), tem = new Set(dias);
+    const dias = [...new Set(rows.flatMap(c => Object.keys(diasDe(c))))].sort(), tem = new Set(dias);
     const wd = d => SEMANA[new Date(d + 'T12:00:00').getDay()];
     const mais = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
     const iniCiclo = addMonths(ciclo, -1) + '-16', fimCiclo = ciclo + '-15', ultimo = dias[dias.length - 1] || '';
@@ -1344,7 +1361,7 @@
     cal += '<div></div>'.repeat(off);
     for (let d = iniCiclo; d <= fimCiclo; d = mais(d, 1)) {
       if (d.slice(8) === '01') { const w = (new Date(d + 'T12:00:00').getDay() + 6) % 7; cal += `<div class="vmes">${esc(monthName(d.slice(0, 7)))}</div>` + '<div></div>'.repeat(w); }
-      const v = rows.reduce((s, c) => s + (Number(c.dias?.[d]?.v) || 0), 0);
+      const v = rows.reduce((s, c) => s + (Number(diasDe(c)[d]?.v) || 0), 0);
       cal += `<button type="button" data-vcal="${d}" class="${state.vSel.has(d) ? 'on' : ''}"${tem.has(d) ? '' : ' disabled'} aria-pressed="${state.vSel.has(d)}" title="${fmtDate(d)} ${wd(d)}${tem.has(d) ? ' · ' + money(v) : ' · sem relatório'}">${+d.slice(8)}${tem.has(d) ? `<small>${v >= 1000 ? (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil' : Math.round(v)}</small>` : ''}</button>`;
     }
     cal += `<div class="acoes"><button type="button" class="limpar" data-vcal-ult>último envio</button><button type="button" class="limpar" data-vcal-tudo>todos os dias</button></div>`;
@@ -1353,9 +1370,9 @@
     const D = B[B.length - 1], varios = B.length > 1;
     const seguidos = B.every((d, i) => !i || mais(B[i - 1], 1) === d);
     const fimDeSemana = varios && seguidos && B.every(d => [5, 6, 0].includes(new Date(d + 'T12:00:00').getDay()));
-    const doDia = (c, d) => Number(c.dias?.[d]?.v) || 0;
+    const doDia = (c, d) => Number(diasDe(c)[d]?.v) || 0;
     const doBloco = c => B.reduce((s, d) => s + doDia(c, d), 0);
-    const ate = c => Object.entries(c.dias || {}).reduce((s, [d, x]) => s + (d <= D ? Number(x.v) || 0 : 0), 0);
+    const ate = c => Object.entries(diasDe(c)).reduce((s, [d, x]) => s + (d <= D ? Number(x.v) || 0 : 0), 0);
     const soma = (xs, fn) => xs.reduce((s, c) => s + fn(c), 0);
     const nP = n => `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`;
     const pessoasB = rows.filter(c => doBloco(c));
@@ -1375,10 +1392,17 @@
     const acima = comLim.filter(x => x.a - x.l > 0.005).sort(porNome);
     const perto = comLim.filter(x => x.a - x.l <= 0.005 && x.a >= x.l * 0.8).sort(porNome);
     const nomeC = c => `${c.nome} (${CONV_NOME[grupo(c)] || 'sem convênio'})`;
-    L.push('', '⚠️ *Acima do limite do mês*', ...(acima.length ? acima.map(x => `• ${nomeC(x.c)}: ${money(x.a)} de ${money(x.l)} · ${money(x.a - x.l)} acima`) : ['• Ninguém']));
+    const muito = x => x.a - x.l >= x.l * ALERTA_EXCESSO - 0.005;
+    const acimaOrd = [...acima.filter(muito).sort((x, y) => (y.a - y.l) - (x.a - x.l)), ...acima.filter(x => !muito(x))];
+    const pct = x => Math.round((x.a - x.l) / x.l * 100);
+    L.push('', '⚠️ *Acima do limite do mês*', ...(acimaOrd.length ? acimaOrd.map(x => `• ${muito(x) ? '🚨 ' : ''}${nomeC(x.c)}: ${money(x.a)} de ${money(x.l)} · *${money(x.a - x.l)} acima*${muito(x) ? ` (+${pct(x)}%)` : ''}`) : ['• Ninguém']));
     L.push('', '🟡 *Perto do limite (80% ou mais)*', ...(perto.length ? perto.map(x => `• ${nomeC(x.c)}: ${money(x.a)} de ${money(x.l)} (${Math.floor(x.a / x.l * 100)}%)`) : ['• Ninguém']));
     $('#vWpp').textContent = L.join('\n');
   }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-vciclo]');
+    if (b && b.dataset.vciclo) { state.vCiclo = b.dataset.vciclo; state.vDiaEscolhido = false; renderConv(); }
+  });
   $('#vCal').addEventListener('click', e => {
     const b = e.target.closest('[data-vcal]');
     if (b && !b.disabled) { const d = b.dataset.vcal; state.vSel.has(d) ? state.vSel.delete(d) : state.vSel.add(d); state.vDiaEscolhido = true; renderConv(); return; }
@@ -1391,6 +1415,20 @@
     catch { const r = document.createRange(); r.selectNodeContents($('#vWpp')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = 'Selecionado: Ctrl+C'; }
     setTimeout(() => { b.textContent = 'Copiar texto'; }, 2000);
   });
+  // Excluir registro sem convênio definido: primeiro clique arma, segundo exclui.
+  document.addEventListener('click', async e => {
+    const vd = e.target.closest('[data-vdel]');
+    if (!vd) return;
+    e.stopPropagation();
+    if (vd.dataset.armed !== '1') {
+      vd.dataset.armed = '1'; vd.textContent = 'clique de novo para excluir';
+      setTimeout(() => { if (vd.isConnected) { vd.dataset.armed = ''; vd.textContent = 'excluir'; } }, 4000);
+      return;
+    }
+    vd.disabled = true;
+    try { await state.db.doc('convenio/' + vd.dataset.vdel).delete(); toast('Registro excluído'); }
+    catch { toast('Não foi possível excluir'); vd.disabled = false; }
+  }, true);
   document.addEventListener('click', e => {
     const vp = e.target.closest('[data-vp]');
     if (vp && !e.target.closest('select')) { const k = vp.dataset.vp; state.vPOpen.has(k) ? state.vPOpen.delete(k) : state.vPOpen.add(k); renderConv(); return; }
@@ -1412,13 +1450,13 @@
 
   // Exportar: planilha com o resumo por convênio e uma aba por convênio (pessoa, compras, total, limite e saldo).
   $('#vExport').addEventListener('click', async () => {
-    const btn = $('#vExport'), ciclo = addMonths(state.cur, 1), du = diasUteis(ciclo);
+    const btn = $('#vExport'), ciclo = cicloConv(), du = diasUteis(ciclo);
     const grupo = c => CONVENIOS.includes(c.convenio) ? c.convenio : '';
     const rows = [...state.conv.values()].filter(c => c.ciclo === ciclo && ((Number(c.valor) || 0) || (Number(c.qtd) || 0)));
     if (!rows.length) { toast('Nada para exportar neste período'); return; }
     if (!window.XLSX) { toast('O gerador de planilha não carregou. Recarregue a página e tente de novo.'); return; }
     const X = window.XLSX, wb = X.utils.book_new(), r2 = v => Math.round((Number(v) || 0) * 100) / 100;
-    const lim = c => grupo(c) === 'MARLAY' ? null : limiteDia(c) * du;
+    const lim = c => grupo(c) === 'MARLAY' ? null : limiteDia(c) * (c.admissao || c.desligamento ? diasUteis(ciclo, c.admissao, c.desligamento) : du);
     const sd = c => { const l = lim(c); return l == null ? null : r2(l - (Number(c.valor) || 0)); };
     const soma = xs => r2(xs.reduce((s, c) => s + (Number(c.valor) || 0), 0));
     const acima = xs => xs.filter(c => (sd(c) ?? 0) < 0);
@@ -1454,12 +1492,12 @@
     const fora = acima(rows).sort(porNome);
     if (fora.length) aba('Acima do limite', fora, true);
     // Dia a dia: uma linha por pessoa e dia, para quem tem abertura diária.
-    const comDias = rows.filter(c => c.dias && Object.keys(c.dias).length);
+    const comDias = rows.filter(c => Object.keys(diasDe(c)).length);
     if (comDias.length) {
       const aoa = [['Convênio', 'Nome', 'Dia', 'Compras', 'Lojas', 'Valor do dia', 'Acumulado da pessoa']];
       grupos.forEach(g => comDias.filter(c => grupo(c) === g).sort(porNome).forEach(c => {
         let ac = 0;
-        Object.keys(c.dias).sort().forEach(d => { const x = c.dias[d]; ac += Number(x.v) || 0; aoa.push([g || 'Sem convênio', c.nome, dt(d), Number(x.q) || 0, Object.keys(x.l || {}).join(', '), r2(x.v), r2(ac)]); });
+        const dd = diasDe(c); Object.keys(dd).sort().forEach(d => { const x = dd[d]; ac += Number(x.v) || 0; aoa.push([g || 'Sem convênio', c.nome, dt(d), Number(x.q) || 0, Object.keys(x.l || {}).join(', '), r2(x.v), r2(ac)]); });
       }));
       const ws = X.utils.aoa_to_sheet(aoa, { cellDates: true }); fmt(ws, [2], [5, 6]);
       ws['!cols'] = [{ wch: 14 }, { wch: 40 }, { wch: 11 }, { wch: 9 }, { wch: 46 }, { wch: 13 }, { wch: 18 }];
@@ -1538,7 +1576,8 @@
           const dias = { ...((atual && atual.dias) || {}) };
           const l = {}; Object.entries(p.fil).forEach(([n, v]) => { l[n] = r2(v); });
           dias[D] = { v: r2(p.valor), q: p.qtd, l };
-          const doc = { ciclo, convenio, nome: p.nome, cpf: p.cpf, cod: p.cod, dias, ...somaDias(dias), fonte: f.name, atualizadoEm: agora };
+          const tek = atual && atual.tek;
+          const doc = { ciclo, convenio, nome: p.nome, cpf: p.cpf, cod: p.cod, dias, ...(tek ? { tek, tekFonte: atual.tekFonte || '' } : {}), ...(atual && atual.admissao ? { admissao: atual.admissao } : {}), ...(atual && atual.desligamento ? { desligamento: atual.desligamento } : {}), ...somaDias(juntaDias(dias, tek)), atualizadoAte: Object.keys(dias).sort().pop() || '', fonte: f.name, atualizadoEm: agora };
           await state.db.doc('convenio/' + id).set(doc); mem.set(id, { id, ...doc });
           tot += p.valor; ok.textContent = `${pre}Importando ${fmtDate(D).slice(0, 5)}: ${++feitos}/${pessoas.length}…`;
         }
@@ -1546,7 +1585,7 @@
         for (const c of doCiclo.filter(c => !ids.has(c.id) && (!c.dias || c.dias[D]))) {
           const dias = { ...(c.dias || {}) }; delete dias[D];
           const { id, ...resto } = c;
-          const doc = { ...resto, dias, ...somaDias(dias), atualizadoEm: agora };
+          const doc = { ...resto, dias, ...somaDias(juntaDias(dias, resto.tek)), atualizadoAte: Object.keys(dias).sort().pop() || '', atualizadoEm: agora };
           await state.db.doc('convenio/' + id).set(doc); mem.set(id, { id, ...doc });
         }
         return { ciclo, txt: `${fmtDate(D).slice(0, 5)} ${SEMANA[new Date(D + 'T12:00:00').getDay()]} ${money(tot)}` };
@@ -1561,6 +1600,7 @@
           filial: Object.keys(p.fil).sort((a, b) => p.fil[b] - p.fil[a]).join(', '),
           valor: Math.round(p.valor * 100) / 100, qtd: p.qtd, ultima: p.ultima, atualizadoAte: ate,
           fonte: `${f.name} · até ${fmtDate(ate)}`, atualizadoEm: agora,
+          ...(atual && atual.admissao ? { admissao: atual.admissao } : {}), ...(atual && atual.desligamento ? { desligamento: atual.desligamento } : {}),
         };
         await state.db.doc('convenio/' + id).set(doc); mem.set(id, { id, ...doc });
         tot += p.valor; ok.textContent = `${pre}Importando ${++feitos}/${pessoas.length}…`;
@@ -1588,7 +1628,7 @@
       try { const r = await importarConv(x, mem, ok, lidos.length > 1 ? `${n + 1}/${lidos.length} · ` : ''); feitos.push(r.txt); ciclo = r.ciclo; }
       catch (err) { falhas.push(`${x.f.name}: ${msgErr(err)}`); }
     }
-    if (ciclo) { const mesCard = addMonths(ciclo, -1); if (state.months.has(mesCard) && state.cur !== mesCard) { state.cur = mesCard; render(); } }
+    if (ciclo) { const mesCard = addMonths(ciclo, -1); if (state.months.has(mesCard) && state.cur !== mesCard) state.cur = mesCard; state.vCiclo = ciclo; render(); }
     ok.textContent = [feitos.length ? `Importado: ${feitos.join(' · ')}` : '', falhas.length ? `Não importado (${falhas.length}): ${falhas.join(' | ')}` : ''].filter(Boolean).join(' — ');
     toast(falhas.length ? `${feitos.length} importado(s), ${falhas.length} com problema — veja ao lado do botão` : feitos.length === 1 ? 'Relatório importado' : `${feitos.length} relatórios importados`);
   });
@@ -1912,6 +1952,13 @@
     $('#fValor').focus(); $('#fValor').select();
   });
   $('#addBtn').addEventListener('click', () => { if (state.cur) openEdit(null); });
+  // CPF/CNPJ: máscara enquanto digita. Até 11 dígitos fica como CPF (000.000.000-00); passou disso, CNPJ (00.000.000/0000-00).
+  const mascaraDoc = v => {
+    const d = String(v || '').replace(/\D/g, '').slice(0, 14);
+    if (d.length <= 11) return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
+    return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2})$/, (m, a, b, c, e, f) => `${a}.${b}.${c}/${e}${f ? '-' + f : ''}`);
+  };
+  $('#fCnpj').addEventListener('input', e => { const el = e.target, fim = el.selectionStart === el.value.length; el.value = mascaraDoc(el.value); if (fim) el.setSelectionRange(el.value.length, el.value.length); });
   $('#editForm').addEventListener('submit', async e => {
     e.preventDefault();
     const valor = parseMoney($('#fValor').value);
@@ -2194,3 +2241,5 @@
   })();
 })();
 </script>
+
+</body></html>
